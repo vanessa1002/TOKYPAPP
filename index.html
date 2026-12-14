@@ -756,10 +756,28 @@ function stopGps() {
   gpsWatchId = null;
 }
 
-// ---- GPS 精準化：過濾錯誤定位 + 站著不動時平均多次定位 ----
+// ---- GPS 精準化：過濾錯誤定位 + 卡爾曼濾波平滑 ----
+// 原理：每次新定位進來，依「它的誤差」和「你可能移動了多遠」決定要相信它幾成。
+// 誤差 ±200m 的室內定位只會讓藍點微微移動；誤差 ±5m 的戶外 GPS 幾乎直接採用。
 const gpsStats = { total: 0, rejected: 0, lastRawAcc: null, coarseStreak: 0 };
-let fixBuf = [];          // 最近 20 秒、靜止狀態下的定位
-let lastAccepted = null;  // 上一個採用的定位
+const kf = { lat: 0, lng: 0, variance: -1, t: 0 };   // variance 單位：公尺²
+let lastAccepted = null;
+const WALK_SPEED = 2;   // 假設的最大步行速度（公尺/秒），沒有速度資料時使用
+
+function kalmanReset(raw) {
+  kf.lat = raw.lat; kf.lng = raw.lng; kf.variance = Math.max(raw.acc, 3) ** 2; kf.t = raw.t;
+}
+function kalmanStep(raw, speed) {
+  const acc = Math.max(raw.acc, 3);
+  const dt = Math.max(0, (raw.t - kf.t) / 1000);
+  const q = Math.max(WALK_SPEED, speed || 0);
+  kf.variance += dt * q * q;          // 時間過越久，你可能走越遠 → 越願意相信新定位
+  kf.t = raw.t;
+  const K = kf.variance / (kf.variance + acc * acc);   // 0～1：這次定位要相信幾成
+  kf.lat += K * (raw.lat - kf.lat);
+  kf.lng += K * (raw.lng - kf.lng);
+  kf.variance *= (1 - K);
+}
 
 function onGpsFix(pos) {
   const c = pos.coords;
@@ -769,40 +787,30 @@ function onGpsFix(pos) {
   gpsStats.lastRawAcc = Math.round(c.accuracy);
   gpsStats.coarseStreak = c.accuracy > 1000 ? gpsStats.coarseStreak + 1 : 0;
 
-  if (lastAccepted) {
-    const d = haversine(lastAccepted.lat, lastAccepted.lng, raw.lat, raw.lng);
-    const dt = Math.max(1, (now - lastAccepted.t) / 1000);
-    // ① 剛剛才有準的定位，卻突然來一個很粗的（Wi-Fi/基地台估算）→ 丟掉
-    const tooCoarse = raw.acc > Math.max(150, lastAccepted.acc * 4) && now - lastAccepted.t < 45000;
-    // ② 瞬間移動（時速超過 200 公里，且超出誤差範圍）→ 丟掉
-    const teleport = d / dt > 55 && d > raw.acc + lastAccepted.acc;
+  if (kf.variance < 0) {
+    kalmanReset(raw);
+  } else {
+    const d = haversine(kf.lat, kf.lng, raw.lat, raw.lng);
+    const dt = Math.max(1, (now - kf.t) / 1000);
+    const est = Math.sqrt(kf.variance);
+    // ① 剛剛才有準的定位，卻突然來一個很粗的 → 丟掉（45 秒後就不再擋，避免卡住）
+    const tooCoarse = lastAccepted && raw.acc > Math.max(150, lastAccepted.rawAcc * 4) && now - lastAccepted.t < 45000;
+    // ② 瞬間移動（時速超過 200 公里，且遠超出誤差範圍）→ 丟掉
+    const teleport = d / dt > 55 && d > raw.acc + est;
     if (tooCoarse || teleport) {
       gpsStats.rejected++;
       if (gpsStats.rejected % 5 === 1) log('gps', `已過濾異常定位（${tooCoarse ? `誤差 ±${Math.round(raw.acc)}m 太大` : '瞬間跳動'}）`);
       renderMeGps();
       return;
     }
-    // ③ 判斷是不是在移動：在移動就用最新定位，靜止就平均
-    const moving = (c.speed ?? 0) > 1.2 || d > Math.max(raw.acc, lastAccepted.acc, 8) * 1.5;
-    if (moving) fixBuf = [];
+    // ③ 一個很準的定位落在目前估計範圍外很遠（例如剛出車站）→ 直接採用，不要慢慢拖過去
+    if (raw.acc < 30 && d > 3 * est + raw.acc && d > 50) kalmanReset(raw);
+    else kalmanStep(raw, c.speed);
   }
 
-  fixBuf.push(raw);
-  fixBuf = fixBuf.filter(f => now - f.t < 12000);
-
-  // 誤差越小的定位權重越大（權重 = 1 / 誤差²）
-  const avg = buf => {
-    let sw = 0, slat = 0, slng = 0;
-    buf.forEach(f => { const w = 1 / Math.max(f.acc, 3) ** 2; sw += w; slat += f.lat * w; slng += f.lng * w; });
-    return [slat / sw, slng / sw];
-  };
-  let [lat, lng] = avg(fixBuf);
-  // 最新定位已經偏離平均值 → 你其實在慢慢走，改用最新位置，避免藍點落後
-  if (fixBuf.length > 1 && haversine(lat, lng, raw.lat, raw.lng) > Math.max(raw.acc, 10)) {
-    fixBuf = [raw]; lat = raw.lat; lng = raw.lng;
-  }
-  const acc = Math.round(Math.min(...fixBuf.map(f => f.acc)));
-  lastAccepted = { lat, lng, acc, t: now };
+  const lat = kf.lat, lng = kf.lng;
+  const acc = Math.round(raw.acc);   // 顯示手機回報的誤差（誠實的數字）
+  lastAccepted = { lat, lng, rawAcc: raw.acc, t: now };
 
   // 移動中用 GPS 給的行進方向
   if (c.heading != null && !Number.isNaN(c.heading) && (c.speed ?? 0) > 1) state.gpsHeading = c.heading;
@@ -835,7 +843,7 @@ function selectPresetLoc(id) {
   const p = TOKYO_PRESETS.find(x => x.id === id);
   if (!p) return;
   stopGps();
-  fixBuf = []; lastAccepted = null; state.gpsHeading = null;
+  kf.variance = -1; lastAccepted = null; state.gpsHeading = null;
   state.locMode = 'sim'; localStorage.setItem('tg_locmode', 'sim');
   state.myLoc = { ...p, label: p.name, sim: true, acc: null };
   closeLocationModal();
@@ -1184,7 +1192,7 @@ function renderMeGps() {
     <div>模式：<b>${state.locMode === 'gps' ? '真實 GPS（持續追蹤）' : '模擬位置'}</b>${esc(perm)}</div>
     <div>座標：${l.lat.toFixed(6)}, ${l.lng.toFixed(6)}</div>
     <div>精準度：${l.acc ? `±${l.acc} 公尺 ${l.acc <= 30 ? '🟢 很準' : l.acc <= 100 ? '🟡 普通' : '🔴 偏差大'}` : '—'}</div>
-    ${state.locMode === 'gps' ? `<div>手機原始誤差：${gpsStats.lastRawAcc != null ? `±${gpsStats.lastRawAcc}m` : '—'}｜收到 ${gpsStats.total} 筆，已過濾 ${gpsStats.rejected} 筆異常</div>
+    ${state.locMode === 'gps' ? `<div>平滑後誤差估計：${kf.variance > 0 ? `±${Math.round(Math.sqrt(kf.variance))}m` : '—'}｜收到 ${gpsStats.total} 筆，已過濾 ${gpsStats.rejected} 筆異常</div>
     <div>方向：${state.compassHeading != null ? `指南針 ${Math.round(state.compassHeading)}°` : state.gpsHeading != null ? `行進方向 ${Math.round(state.gpsHeading)}°` : '—（雷達頁按 🧭 開啟）'}</div>` : ''}
     ${gpsStats.coarseStreak >= 3 ? '<div class="text-red-600 font-sans font-bold pt-1">誤差一直超過 1 公里：很可能沒開「精確位置」，請看下方第 1 點。</div>' : ''}
     <div>最後定位：${state.lastFix && state.locMode === 'gps' ? new Date(state.lastFix).toLocaleTimeString('zh-TW', { hour12: false }) : '—'}</div>
