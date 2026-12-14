@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tokyo Transit Guard｜東京防迷路隨身助手</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- MapLibre 向量地圖 + OpenFreeMap 免費圖資（免 API Key） -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
@@ -20,7 +21,17 @@
     body { background:#E2E8F0; color:#121417; font-family:'Inter','Noto Sans TC',sans-serif; -webkit-tap-highlight-color:transparent; }
     .no-scrollbar::-webkit-scrollbar { display:none; }
     .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
-    .leaflet-container { z-index:10; font-family:'Inter','Noto Sans TC',sans-serif; }
+    .maplibregl-map { font-family:'Inter','Noto Sans TC',sans-serif; }
+    /* Google Maps 風格的「我」：藍點＋方向扇形 */
+    .me-wrap { position:relative; width:22px; height:22px; }
+    .me-core { position:absolute; inset:0; background:#1A73E8; border:3px solid #fff; border-radius:50%; box-shadow:0 1px 6px rgba(0,0,0,.45); z-index:2; }
+    .me-cone { position:absolute; left:50%; top:50%; width:70px; height:70px; margin:-35px 0 0 -35px; border-radius:50%; z-index:1; display:none;
+      background:conic-gradient(from -30deg, rgba(26,115,232,.45) 0deg, rgba(26,115,232,.0) 60deg, transparent 60deg);
+      -webkit-mask:radial-gradient(circle, #000 0 34px, transparent 35px); mask:radial-gradient(circle, #000 0 34px, transparent 35px); }
+    .peer-pin { display:flex; flex-direction:column; align-items:center; }
+    .peer-dot { width:20px; height:20px; border-radius:50%; border:3px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+    .map-btn { background:#fff; border-radius:12px; box-shadow:0 1px 5px rgba(0,0,0,.3); font-size:12px; font-weight:800; padding:8px 10px; }
+    .map-btn.on { background:#1A73E8; color:#fff; }
     @keyframes pulseDot { 0%{transform:scale(.9);opacity:.9} 70%{transform:scale(2.1);opacity:0} 100%{transform:scale(2.1);opacity:0} }
     .gps-pulse { animation:pulseDot 2s infinite; }
     .pin-label { background:#fff; border-radius:8px; padding:1px 6px; font-size:11px; font-weight:800; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.3); }
@@ -138,8 +149,14 @@
             </div>
             <span id="radarCount" class="text-[11px] font-extrabold bg-blue-50 text-metroBlue px-2.5 py-1 rounded-full border border-blue-200">0 人</span>
           </div>
-          <div class="relative rounded-2xl overflow-hidden border-2 border-gray-300 h-[330px]">
-            <div id="leafletRadarMap" class="w-full h-full"></div>
+          <div class="relative rounded-2xl overflow-hidden border-2 border-gray-300 h-[420px]">
+            <div id="radarMap" class="w-full h-full"></div>
+            <div class="absolute right-2 bottom-8 z-10 flex flex-col gap-2">
+              <button id="btnFollowMe" onclick="setMapMode('me')" class="map-btn">📍 我</button>
+              <button id="btnFitAll" onclick="setMapMode('all')" class="map-btn">👥 全部</button>
+              <button id="btnCompass" onclick="enableCompass()" class="map-btn">🧭 方向</button>
+            </div>
+            <div id="mapAccWarn" class="hidden absolute left-2 top-2 z-10 bg-amber-100 text-amber-900 text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow"></div>
           </div>
           <div id="radarList" class="space-y-2"></div>
           <button onclick="copyGpsToClipboard()" class="w-full bg-metroBlue text-white text-xs font-extrabold py-3 rounded-xl active:scale-95 transition">📋 複製我的定位傳 LINE（備用）</button>
@@ -214,6 +231,16 @@
             <button onclick="startGps()" class="bg-jrGreen text-inkDark text-xs font-extrabold py-3 rounded-xl">開啟真實 GPS</button>
             <button onclick="openLocationModal()" class="bg-bgSoft border border-gray-300 text-xs font-extrabold py-3 rounded-xl">改用模擬位置</button>
           </div>
+          <details class="bg-bgSoft rounded-xl p-3 border border-gray-200 text-xs text-gray-700" open>
+            <summary class="font-extrabold cursor-pointer">📶 讓定位更準的 5 個方法</summary>
+            <ol class="list-decimal list-inside space-y-1.5 mt-2 leading-relaxed">
+              <li><b>打開「精確位置」（最重要）</b><br>iPhone：設定 › 隱私權與安全性 › 定位服務 › Safari 網站（或 Chrome）› 打開「精確位置」<br>Android：設定 › 位置 › 定位服務 › 打開「Google 定位精確度」</li>
+              <li><b>打開 Wi-Fi</b>（不用連線也有用）：東京到處都有 Wi-Fi 基地台，手機會用它們輔助定位，在高樓區和車站內特別有幫助。</li>
+              <li><b>剛開啟時等 10～30 秒</b>：衛星訊號需要時間收斂，誤差會越來越小。</li>
+              <li><b>到戶外或靠窗</b>：地下街、車站內、高樓之間誤差會變大，這是 GPS 的物理限制。</li>
+              <li><b>方向不準時校正指南針</b>：手機在空中畫幾次「8」字。</li>
+            </ol>
+          </details>
           <p class="text-[11px] text-gray-500 leading-relaxed">⚠️ 網頁版的限制：手機鎖螢幕或切到別的 App 後，瀏覽器會暫停定位。要讓旅伴看到你，請讓這個頁面保持開著；旅伴會看到你「最後更新」的時間。</p>
         </div>
 
@@ -712,7 +739,8 @@ function startGps(silent = false) {
   state.locMode = 'gps'; localStorage.setItem('tg_locmode', 'gps');
   state.gpsError = null;
   if (!silent) toast('🛰️ 正在取得 GPS，第一次會詢問權限…');
-  gpsWatchId = navigator.geolocation.watchPosition(onGpsFix, onGpsErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  // maximumAge: 0 → 每次都要新的定位，不用手機快取的舊位置
+  gpsWatchId = navigator.geolocation.watchPosition(onGpsFix, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
   updateAll();
 }
 
@@ -721,16 +749,65 @@ function stopGps() {
   gpsWatchId = null;
 }
 
+// ---- GPS 精準化：過濾錯誤定位 + 站著不動時平均多次定位 ----
+const gpsStats = { total: 0, rejected: 0, lastRawAcc: null, coarseStreak: 0 };
+let fixBuf = [];          // 最近 20 秒、靜止狀態下的定位
+let lastAccepted = null;  // 上一個採用的定位
+
 function onGpsFix(pos) {
-  const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+  const c = pos.coords;
+  const now = pos.timestamp || Date.now();
+  const raw = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, t: now };
+  gpsStats.total++;
+  gpsStats.lastRawAcc = Math.round(c.accuracy);
+  gpsStats.coarseStreak = c.accuracy > 1000 ? gpsStats.coarseStreak + 1 : 0;
+
+  if (lastAccepted) {
+    const d = haversine(lastAccepted.lat, lastAccepted.lng, raw.lat, raw.lng);
+    const dt = Math.max(1, (now - lastAccepted.t) / 1000);
+    // ① 剛剛才有準的定位，卻突然來一個很粗的（Wi-Fi/基地台估算）→ 丟掉
+    const tooCoarse = raw.acc > Math.max(150, lastAccepted.acc * 4) && now - lastAccepted.t < 45000;
+    // ② 瞬間移動（時速超過 200 公里，且超出誤差範圍）→ 丟掉
+    const teleport = d / dt > 55 && d > raw.acc + lastAccepted.acc;
+    if (tooCoarse || teleport) {
+      gpsStats.rejected++;
+      if (gpsStats.rejected % 5 === 1) log('gps', `已過濾異常定位（${tooCoarse ? `誤差 ±${Math.round(raw.acc)}m 太大` : '瞬間跳動'}）`);
+      renderMeGps();
+      return;
+    }
+    // ③ 判斷是不是在移動：在移動就用最新定位，靜止就平均
+    const moving = (c.speed ?? 0) > 1.2 || d > Math.max(raw.acc, lastAccepted.acc, 8) * 1.5;
+    if (moving) fixBuf = [];
+  }
+
+  fixBuf.push(raw);
+  fixBuf = fixBuf.filter(f => now - f.t < 12000);
+
+  // 誤差越小的定位權重越大（權重 = 1 / 誤差²）
+  const avg = buf => {
+    let sw = 0, slat = 0, slng = 0;
+    buf.forEach(f => { const w = 1 / Math.max(f.acc, 3) ** 2; sw += w; slat += f.lat * w; slng += f.lng * w; });
+    return [slat / sw, slng / sw];
+  };
+  let [lat, lng] = avg(fixBuf);
+  // 最新定位已經偏離平均值 → 你其實在慢慢走，改用最新位置，避免藍點落後
+  if (fixBuf.length > 1 && haversine(lat, lng, raw.lat, raw.lng) > Math.max(raw.acc, 10)) {
+    fixBuf = [raw]; lat = raw.lat; lng = raw.lng;
+  }
+  const acc = Math.round(Math.min(...fixBuf.map(f => f.acc)));
+  lastAccepted = { lat, lng, acc, t: now };
+
+  // 移動中用 GPS 給的行進方向
+  if (c.heading != null && !Number.isNaN(c.heading) && (c.speed ?? 0) > 1) state.gpsHeading = c.heading;
+
   let nearest = TOKYO_PRESETS[0], minD = Infinity;
   TOKYO_PRESETS.forEach(p => { const d = haversine(lat, lng, p.lat, p.lng); if (d < minD) { minD = d; nearest = p; } });
   const label = minD < 3500 ? `近 ${nearest.station}（約 ${Math.round(minD)}m）` : `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
   const first = !state.lastFix;
-  state.myLoc = { id: 'gps', name: label, label, station: minD < 3500 ? nearest.station : '目前位置', lat, lng, acc: Math.round(accuracy), sim: false };
+  state.myLoc = { id: 'gps', name: label, label, station: minD < 3500 ? nearest.station : '目前位置', lat, lng, acc, sim: false };
   state.lastFix = Date.now();
   state.gpsError = null;
-  if (first) log('gps', `第一次定位成功 ±${Math.round(accuracy)}m`);
+  if (first) log('gps', `第一次定位成功 ±${acc}m`);
   updateAll();
   pushLocation(false);
 }
@@ -751,6 +828,7 @@ function selectPresetLoc(id) {
   const p = TOKYO_PRESETS.find(x => x.id === id);
   if (!p) return;
   stopGps();
+  fixBuf = []; lastAccepted = null; state.gpsHeading = null;
   state.locMode = 'sim'; localStorage.setItem('tg_locmode', 'sim');
   state.myLoc = { ...p, label: p.name, sim: true, acc: null };
   closeLocationModal();
@@ -764,8 +842,9 @@ async function pushLocation(force) {
   const { lat, lng } = state.myLoc;
   const now = Date.now();
   const moved = haversine(lastPush.lat, lastPush.lng, lat, lng);
-  if (!force && moved < 15 && now - lastPush.t < 30000) return;
-  lastPush = { t: now, lat, lng };
+  const accImproved = state.myLoc.acc && lastPush.acc && state.myLoc.acc < lastPush.acc * 0.5;
+  if (!force && moved < 15 && now - lastPush.t < 30000 && !accImproved) return;
+  lastPush = { t: now, lat, lng, acc: state.myLoc.acc };
   const r = ref(db, `locations/${state.user.uid}`);
   try {
     await set(r, {
@@ -862,7 +941,6 @@ function colorFor(uid) {
 }
 
 // ---------------- 雷達地圖 ----------------
-let radarMap = null, radarLayer = null;
 function renderRadar() {
   const others = otherLocations();
   $('radarCount').textContent = `${others.length + 1} 人在地圖上`;
@@ -884,35 +962,169 @@ function renderRadar() {
       </div>
     </div>`).join('') : '<p class="text-xs text-gray-500 text-center py-2">還沒有旅伴分享位置。把主控台的邀請連結傳給旅伴，請他開啟 GPS。</p>';
 
-  if ($('tab-radar').classList.contains('hidden') || typeof L === 'undefined') return;
-  if (!radarMap) {
-    radarMap = L.map('leafletRadarMap', { zoomControl: false }).setView([state.myLoc.lat, state.myLoc.lng], 16);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 }).addTo(radarMap);
-    radarLayer = L.layerGroup().addTo(radarMap);
-  }
-  radarMap.invalidateSize();
-  radarLayer.clearLayers();
+  const warn = $('mapAccWarn');
+  const acc = state.myLoc.acc;
+  if (state.locMode === 'gps' && acc > 100) {
+    warn.textContent = gpsStats.coarseStreak >= 3 ? `⚠️ 誤差 ±${acc}m：可能沒開「精確位置」，見「我的」頁` : `⚠️ 誤差 ±${acc}m，到戶外或打開 Wi-Fi 會更準`;
+    warn.classList.remove('hidden');
+  } else warn.classList.add('hidden');
 
-  const pin = (lat, lng, color, label, popup, accM) => {
-    if (accM && accM < 500) L.circle([lat, lng], { radius: accM, color, weight: 1, fillOpacity: 0.08 }).addTo(radarLayer);
-    L.marker([lat, lng], { icon: L.divIcon({ className: '', iconSize: [20, 20], iconAnchor: [10, 10],
-      html: `<div style="position:relative"><div style="background:${color};width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)"></div><div class="pin-label" style="position:absolute;top:22px;left:50%;transform:translateX(-50%)">${esc(label)}</div></div>` }) })
-      .addTo(radarLayer).bindPopup(popup);
-  };
-  const myName = state.members[state.user?.uid]?.name || '我';
-  pin(state.myLoc.lat, state.myLoc.lng, '#74B816', `${myName}（我）`, `<b>${esc(myName)}</b><br>${esc(state.myLoc.label || '')}`, state.myLoc.acc);
-  const pts = [[state.myLoc.lat, state.myLoc.lng]];
-  others.forEach(o => {
-    pin(o.lat, o.lng, o.stale ? '#9CA3AF' : o.color, o.name, `<b>${esc(o.name)}</b><br>${esc(o.label || '')}<br>${ago(o.ts)}更新`, o.acc);
-    L.polyline([[state.myLoc.lat, state.myLoc.lng], [o.lat, o.lng]], { color: o.color, weight: 2, dashArray: '6,6', opacity: 0.6 }).addTo(radarLayer);
-    pts.push([o.lat, o.lng]);
+  if ($('tab-radar').classList.contains('hidden')) return;
+  if (typeof maplibregl === 'undefined') { log('error', '地圖元件載入失敗（網路問題？）'); return; }
+  if (!radarMap) { initMap(); return; }
+  radarMap.resize();
+  if (!mapReady) return;
+  drawMap(others);
+}
+
+// ---------------- 向量地圖（MapLibre + OpenFreeMap） ----------------
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+let radarMap = null, mapReady = false, mapMode = 'auto', lastFitCount = 0;
+const mapMarkers = {};   // uid → maplibregl.Marker
+let meEl = null;
+
+function initMap() {
+  radarMap = new maplibregl.Map({
+    container: 'radarMap', style: MAP_STYLE,
+    center: [state.myLoc.lng, state.myLoc.lat], zoom: 16, maxZoom: 19,
+    attributionControl: { compact: true }
   });
-  // 只在人數改變時自動縮放，避免你拖曳地圖時一直被拉回來
-  if (radarMap._fittedCount !== pts.length) {
-    radarMap._fittedCount = pts.length;
-    if (pts.length > 1) radarMap.fitBounds(L.latLngBounds(pts), { padding: [45, 45], maxZoom: 17 });
-    else radarMap.setView(pts[0], 16);
+  radarMap.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right');
+  radarMap.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+  radarMap.on('load', () => {
+    radarMap.addSource('acc', { type: 'geojson', data: fc([]) });
+    radarMap.addLayer({ id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.13 } });
+    radarMap.addLayer({ id: 'acc-line', type: 'line', source: 'acc', paint: { 'line-color': ['get', 'color'], 'line-width': 1, 'line-opacity': 0.5 } });
+    radarMap.addSource('links', { type: 'geojson', data: fc([]) });
+    radarMap.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.6, 'line-dasharray': [2, 2] } });
+    mapReady = true;
+    log('info', '向量地圖載入完成');
+    renderRadar();
+  });
+  // 使用者自己拖曳地圖 → 停止自動跟隨
+  radarMap.on('dragstart', () => setMapMode('free', true));
+  radarMap.on('rotate', updateMeHeading);
+  radarMap.on('error', e => log('error', `地圖錯誤：${e.error?.message || e.message || ''}`));
+}
+
+function drawMap(others) {
+  const me = state.myLoc;
+  const myName = state.members[state.user?.uid]?.name || '我';
+
+  // 我：Google 風格藍點
+  if (!meEl) {
+    meEl = document.createElement('div');
+    meEl.className = 'me-wrap';
+    meEl.innerHTML = '<div class="me-cone"></div><div class="me-core"></div>';
   }
+  upsertMarker('__me', meEl, me.lat, me.lng, `<b>${esc(myName)}（我）</b><br>${esc(me.label || '')}${me.acc ? `<br>±${me.acc}m` : ''}`);
+  updateMeHeading();
+
+  // 旅伴：彩色點＋名字
+  const seen = new Set(['__me']);
+  others.forEach(o => {
+    seen.add(o.uid);
+    const color = o.stale ? '#9CA3AF' : o.color;
+    const el = document.createElement('div');
+    el.className = 'peer-pin';
+    el.innerHTML = `<div class="peer-dot" style="background:${color}"></div><div class="pin-label" style="margin-top:2px">${esc(o.name)}</div>`;
+    upsertMarker(o.uid, el, o.lat, o.lng, `<b>${esc(o.name)}</b><br>${esc(o.label || '')}<br>${ago(o.ts)}更新｜距離 ${fmtDist(o.dist)}`, true);
+  });
+  Object.keys(mapMarkers).forEach(k => { if (!seen.has(k)) { mapMarkers[k].remove(); delete mapMarkers[k]; } });
+
+  // 誤差圈與連線
+  const circles = [];
+  if (me.acc && me.acc < 2000) circles.push(circlePoly(me.lat, me.lng, me.acc, '#1A73E8'));
+  others.forEach(o => { if (o.acc && o.acc < 2000) circles.push(circlePoly(o.lat, o.lng, o.acc, o.stale ? '#9CA3AF' : o.color)); });
+  radarMap.getSource('acc').setData(fc(circles));
+  radarMap.getSource('links').setData(fc(others.map(o => ({ type: 'Feature', properties: { color: o.color },
+    geometry: { type: 'LineString', coordinates: [[me.lng, me.lat], [o.lng, o.lat]] } }))));
+
+  // 鏡頭
+  const pts = [[me.lng, me.lat], ...others.map(o => [o.lng, o.lat])];
+  if (mapMode === 'auto') {
+    if (pts.length !== lastFitCount) { lastFitCount = pts.length; fitPoints(pts); }
+  } else if (mapMode === 'me') {
+    radarMap.easeTo({ center: [me.lng, me.lat], duration: 600 });
+  } else if (mapMode === 'all' && pts.length !== lastFitCount) {
+    lastFitCount = pts.length; fitPoints(pts);
+  }
+  $('btnFollowMe').classList.toggle('on', mapMode === 'me');
+  $('btnFitAll').classList.toggle('on', mapMode === 'all');
+}
+
+function upsertMarker(id, el, lat, lng, popupHtml, replaceEl = false) {
+  let m = mapMarkers[id];
+  if (m && replaceEl) m.getElement().innerHTML = el.innerHTML;   // 原地更新，不會讓打開的資訊框關掉
+  if (!m) {
+    m = new maplibregl.Marker({ element: el, anchor: id === '__me' ? 'center' : 'top', offset: id === '__me' ? [0, 0] : [0, -10] })
+      .setLngLat([lng, lat]).setPopup(new maplibregl.Popup({ offset: 14, closeButton: false })).addTo(radarMap);
+    mapMarkers[id] = m;
+  }
+  m.setLngLat([lng, lat]);
+  m.getPopup().setHTML(popupHtml);
+}
+
+function fitPoints(pts) {
+  if (pts.length === 1) { radarMap.easeTo({ center: pts[0], zoom: 17, duration: 600 }); return; }
+  const b = pts.reduce((bb, p) => bb.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
+  radarMap.fitBounds(b, { padding: 60, maxZoom: 17, duration: 600 });
+}
+
+function setMapMode(mode, silent = false) {
+  mapMode = mode;
+  lastFitCount = 0;
+  if (!silent) {
+    if (mode === 'me') toast('📍 地圖會跟著你移動');
+    if (mode === 'all') toast('👥 顯示所有旅伴');
+  }
+  if (mode !== 'free') renderRadar();
+  else { $('btnFollowMe').classList.remove('on'); $('btnFitAll').classList.remove('on'); }
+}
+
+function circlePoly(lat, lng, r, color, n = 48) {
+  const coords = [];
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * 2 * Math.PI;
+    coords.push([lng + (r * Math.sin(a)) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (r * Math.cos(a)) / 110540]);
+  }
+  return { type: 'Feature', properties: { color }, geometry: { type: 'Polygon', coordinates: [coords] } };
+}
+function fc(features) { return { type: 'FeatureCollection', features }; }
+
+// ---------------- 手機方向（指南針） ----------------
+let compassOn = false;
+async function enableCompass() {
+  if (compassOn) { toast('方向已開啟'); return; }
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();   // iPhone 需要按鈕觸發才能詢問
+      if (r !== 'granted') { toast('沒有允許方向感測'); return; }
+    }
+  } catch (e) { toast('無法開啟方向感測'); log('error', e.message); return; }
+  const onOri = e => {
+    let h = null;
+    if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;          // iPhone
+    else if (e.absolute && typeof e.alpha === 'number') h = (360 - e.alpha) % 360;        // Android
+    if (h == null) return;
+    state.compassHeading = (h + (screen.orientation?.angle || 0)) % 360;
+    updateMeHeading();
+  };
+  window.addEventListener('deviceorientationabsolute', onOri, true);
+  window.addEventListener('deviceorientation', onOri, true);
+  compassOn = true;
+  $('btnCompass').classList.add('on');
+  toast('🧭 藍點的扇形會指向你手機朝的方向');
+}
+
+function updateMeHeading() {
+  if (!meEl) return;
+  const h = state.compassHeading ?? state.gpsHeading;
+  const cone = meEl.querySelector('.me-cone');
+  if (h == null || state.locMode !== 'gps') { cone.style.display = 'none'; return; }
+  const mapBearing = radarMap ? radarMap.getBearing() : 0;
+  cone.style.display = 'block';
+  cone.style.transform = `rotate(${h - mapBearing}deg)`;
 }
 
 function navigateTo(lat, lng) {
@@ -932,6 +1144,9 @@ function renderMeGps() {
     <div>模式：<b>${state.locMode === 'gps' ? '真實 GPS（持續追蹤）' : '模擬位置'}</b>${esc(perm)}</div>
     <div>座標：${l.lat.toFixed(6)}, ${l.lng.toFixed(6)}</div>
     <div>精準度：${l.acc ? `±${l.acc} 公尺 ${l.acc <= 30 ? '🟢 很準' : l.acc <= 100 ? '🟡 普通' : '🔴 偏差大'}` : '—'}</div>
+    ${state.locMode === 'gps' ? `<div>手機原始誤差：${gpsStats.lastRawAcc != null ? `±${gpsStats.lastRawAcc}m` : '—'}｜收到 ${gpsStats.total} 筆，已過濾 ${gpsStats.rejected} 筆異常</div>
+    <div>方向：${state.compassHeading != null ? `指南針 ${Math.round(state.compassHeading)}°` : state.gpsHeading != null ? `行進方向 ${Math.round(state.gpsHeading)}°` : '—（雷達頁按 🧭 開啟）'}</div>` : ''}
+    ${gpsStats.coarseStreak >= 3 ? '<div class="text-red-600 font-sans font-bold pt-1">誤差一直超過 1 公里：很可能沒開「精確位置」，請看下方第 1 點。</div>' : ''}
     <div>最後定位：${state.lastFix && state.locMode === 'gps' ? new Date(state.lastFix).toLocaleTimeString('zh-TW', { hour12: false }) : '—'}</div>
     <div>上傳狀態：${state.sharing ? (state.connected ? '分享中' : '離線（恢復後自動上傳）') : '已關閉分享'}</div>
     ${state.gpsError ? `<div class="text-red-600 font-sans font-bold pt-1">${esc(state.gpsError)}</div>` : ''}`;
@@ -1337,7 +1552,8 @@ Object.assign(window, {
   toggleSharing, saveMyName, navigateTo, copyGpsToClipboard, selectDay, askAiForSpot, searchCustomDestination,
   closeCustomModal, sendCustomToAi, handleSignPhoto, askAiRoute, createCustomJpCard, openJpFullscreen,
   closeJpFullscreen, playJpSpeech, copyInviteLink, regenInvite, removeMember, unban, saveAiConfig, saveKeys,
-  clearKey, testWorker, testFirebase, testAi, refreshWorkerStatus, clearLogs, toggleRaw, toast
+  clearKey, testWorker, testFirebase, testAi, refreshWorkerStatus, clearLogs, toggleRaw, toast,
+  setMapMode, enableCompass
 });
 
 setInterval(() => { if (state.entered) { renderHeaderLoc(); if (state.currentTab === 'radar') renderRadar(); } }, 20000);
