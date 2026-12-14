@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tokyo Transit Guard｜東京防迷路雙引擎隨身助手</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet 地圖資源 (免 API Key 即顯示東京高對比街區) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            jrGreen: '#74B816',
+            metroBlue: '#009BBF',
+            claudeOrange: '#D97757',
+            geminiBlue: '#2563EB',
+            inkDark: '#121417',
+            bgSoft: '#F4F6F8',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #E2E8F0;
+      color: #121417;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .leaflet-container {
+      z-index: 10;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    }
+    @keyframes pulseDot {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      70% { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .gps-pulse {
+      animation: pulseDot 2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center">
+
+  <!-- 手機原生 PWA 風格主容器 -->
+  <div class="w-full max-w-[480px] bg-bgSoft min-h-screen flex flex-col shadow-2xl relative overflow-x-hidden border-x border-gray-300">
+
+    <!-- ========================================== -->
+    <!-- 頂部固定狀態列：標題 + 雙引擎熱切換 + 定位選擇 -->
+    <!-- ========================================== -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-200 px-3.5 py-2.5 space-y-2">
+      <!-- 第一排：APP 標題與雙引擎快速切換膠囊 -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="bg-inkDark text-white text-xs font-extrabold px-2 py-0.5 rounded-md tracking-tight shrink-0">TYO</span>
+          <h1 class="text-sm font-extrabold text-inkDark truncate">Tokyo Transit Guard</h1>
+        </div>
+
+        <!-- 雙引擎快速切換標籤 (Claude 3.5 / Gemini 2.5) -->
+        <div class="flex items-center bg-gray-100 p-0.5 rounded-xl border border-gray-200 shrink-0">
+          <button onclick="setEngine('claude')" id="top-engine-claude"
+            class="text-[11px] font-bold px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+            <span>🟠 Claude 3.5</span>
+          </button>
+          <button onclick="setEngine('gemini')" id="top-engine-gemini"
+            class="text-[11px] font-bold px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+            <span>🔵 Gemini 2.5</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二排：目前位置選擇器 + 旅伴距離快顯 -->
+      <div class="flex items-center justify-between gap-2 pt-0.5">
+        <button onclick="openLocationModal()" class="flex-1 min-w-0 bg-bgSoft hover:bg-gray-200/80 border border-gray-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 transition text-left">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1 text-[10px] font-bold text-gray-500">
+              <span id="gpsDot" class="w-2 h-2 rounded-full bg-jrGreen inline-block"></span>
+              <span id="gpsModeLabel">模擬定位（點擊切換或抓 GPS）</span>
+            </div>
+            <div id="currentLocText" class="text-xs font-extrabold text-inkDark truncate mt-0.5">📍 池袋太陽城王子大飯店</div>
+          </div>
+          <span class="text-[11px] font-bold text-metroBlue shrink-0 bg-white px-2 py-0.5 rounded-lg border border-gray-200">切換 ▾</span>
+        </button>
+
+        <button onclick="switchTab('radar')" class="shrink-0 bg-inkDark text-white rounded-xl px-3 py-1.5 text-right active:scale-95 transition">
+          <div class="text-[10px] text-gray-300 font-semibold flex items-center justify-end gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-metroBlue"></span>
+            <span id="headerPartnerName">閩西</span>
+          </div>
+          <div id="headerDistBadge" class="text-xs font-extrabold text-jrGreen mt-0.5">距 120m</div>
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- 主內容區                                   -->
+    <!-- ========================================== -->
+    <main class="flex-1 pb-24">
+
+      <!-- ========================================== -->
+      <!-- 分頁 1：📅 每日行程與搭車防呆               -->
+      <!-- ========================================== -->
+      <section id="tab-itinerary" class="p-3.5 space-y-3.5">
+        
+        <!-- 任意新地點即時防迷路計算框 -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-xs border border-gray-200">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-inkDark">臨時想去別的地方？從目前位置算車班</span>
+            <span class="text-[10px] font-bold bg-green-50 text-jrGreen px-2 py-0.5 rounded-full border border-green-200">防搭錯車</span>
+          </div>
+          <div class="flex gap-2">
+            <input id="customDestInput" type="text" placeholder="輸入車站或景點（如：神田神社、東京鐵塔）"
+              class="flex-1 bg-bgSoft text-sm font-medium rounded-xl px-3 py-2.5 border border-gray-200 outline-none focus:border-inkDark text-inkDark" />
+            <button onclick="searchCustomDestination()" class="bg-inkDark text-white text-xs font-extrabold px-4 py-2.5 rounded-xl active:scale-95 transition shrink-0">
+              算路線
+            </button>
+          </div>
+        </div>
+
+        <!-- 2/14 ~ 2/18 日期切換列 -->
+        <div id="dayTabsRow" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- JS 動態生成 2/14 ~ 2/18 按鈕 -->
+        </div>
+
+        <!-- 當日行程總覽重點橫幅 -->
+        <div id="dayBannerBox" class="bg-white rounded-2xl p-3.5 border-l-4 border-jrGreen shadow-xs border border-gray-200">
+          <!-- JS 動態填入 -->
+        </div>
+
+        <!-- 當日行程防呆卡片列表 -->
+        <div id="itineraryCardsContainer" class="space-y-3.5">
+          <!-- JS 動態生成 -->
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- 分頁 2：📡 雙人位置雷達                     -->
+      <!-- ========================================== -->
+      <section id="tab-radar" class="hidden p-3.5 space-y-3.5">
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-gray-200 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-inkDark">📡 雙人即時位置雷達</h2>
+              <p id="radarSyncNote" class="text-xs text-gray-500 mt-0.5">目前為演示模擬模式（可至設定頁綁定雲端同步）</p>
+            </div>
+            <span id="radarStatusChip" class="text-[11px] font-extrabold bg-blue-50 text-metroBlue px-2.5 py-1 rounded-full border border-blue-200">
+              每 10 秒同步
+            </span>
+          </div>
+
+          <!-- 兩人距離與會合預估 -->
+          <div class="grid grid-cols-2 gap-2.5 bg-bgSoft p-3 rounded-xl border border-gray-200">
+            <div>
+              <div class="text-[11px] font-bold text-gray-500">與 <span id="radarPartnerLabel1">閩西</span> 直線距離</div>
+              <div id="radarDistBig" class="text-xl font-extrabold text-inkDark mt-0.5">120 公尺</div>
+            </div>
+            <div>
+              <div class="text-[11px] font-bold text-gray-500">預估步行會合時間</div>
+              <div id="radarWalkBig" class="text-xl font-extrabold text-metroBlue mt-0.5">約 2 分鐘</div>
+            </div>
+          </div>
+
+          <!-- Leaflet 地圖區 -->
+          <div class="relative rounded-2xl overflow-hidden border-2 border-gray-300 h-[330px]">
+            <div id="leafletRadarMap" class="w-full h-full"></div>
+            <!-- 圖例浮層 -->
+            <div class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur px-3 py-2 rounded-xl shadow border border-gray-200 text-xs space-y-1">
+              <div class="flex items-center gap-2 font-extrabold text-inkDark">
+                <span class="w-3 h-3 rounded-full bg-jrGreen border-2 border-white shadow"></span>
+                <span id="mapLegendMe">我 (WEILUN)</span>
+              </div>
+              <div class="flex items-center gap-2 font-extrabold text-inkDark">
+                <span class="w-3 h-3 rounded-full bg-metroBlue border-2 border-white shadow"></span>
+                <span id="mapLegendPartner">閩西</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 雷達互動按鈕 -->
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="simulatePartnerMove()" class="bg-bgSoft hover:bg-gray-200 border border-gray-300 text-inkDark text-xs font-extrabold py-3 px-2.5 rounded-xl active:scale-95 transition">
+              🔄 模擬旅伴移動位置
+            </button>
+            <button onclick="copyGpsToClipboard()" class="bg-metroBlue text-white text-xs font-extrabold py-3 px-2.5 rounded-xl active:scale-95 transition">
+              📋 複製我的定位傳 LINE
+            </button>
+          </div>
+          <button onclick="navigateToPartner()" class="w-full bg-inkDark text-white text-sm font-extrabold py-3.5 rounded-xl active:scale-95 transition">
+            🧭 用 Google Maps 步行去找旅伴
+          </button>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- 分頁 3：🤖 AI 現場救命                      -->
+      <!-- ========================================== -->
+      <section id="tab-ai" class="hidden p-3.5 space-y-3.5">
+        
+        <!-- 雙引擎狀態與快速切換面板 -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-xs border border-gray-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-gray-500">目前啟用 AI 導遊引擎</span>
+            <span id="aiKeyBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+              尚未填入 Key（展示模擬模式）
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="setEngine('claude')" id="ai-btn-claude"
+              class="py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+              <span>🟠 Claude 3.5 Sonnet</span>
+            </button>
+            <button onclick="setEngine('gemini')" id="ai-btn-gemini"
+              class="py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+              <span>🔵 Gemini 2.5 Flash</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 工具 (A)：📷 拍月台 / 指示牌 / 售票機辨識指路 -->
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-gray-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-inkDark">A. 📷 拍月台／指示牌辨識指路</h3>
+            <span class="text-[11px] font-bold bg-red-50 text-red-600 px-2 py-0.5 rounded">防搭錯車種</span>
+          </div>
+          <p class="text-xs text-gray-600 leading-relaxed">
+            在池袋、新宿或澀谷站內看不懂日文看板？直接拍一張頭上的電子看板、月台編號或售票機畫面，AI 立刻用繁體中文告訴你往哪走、搭哪班車！
+          </p>
+
+          <label class="block w-full cursor-pointer">
+            <input type="file" id="signPhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handleSignPhoto(event)" />
+            <div class="w-full border-2 border-dashed border-gray-300 hover:border-inkDark rounded-2xl py-4 px-3 text-center bg-bgSoft transition">
+              <div class="text-2xl mb-1">📸</div>
+              <div class="text-sm font-extrabold text-inkDark">點此開啟相機拍照／選擇指示牌</div>
+              <div class="text-[11px] text-gray-500 mt-0.5">支援月台發車看板、出口指示牌、售票機螢幕</div>
+            </div>
+          </label>
+
+          <div id="signResultWrapper" class="hidden space-y-2.5 pt-1">
+            <img id="signPreviewImage" src="" alt="指示牌預覽" class="w-full max-h-52 object-cover rounded-xl border border-gray-200" />
+            <div id="signAiOutput" class="bg-bgSoft border border-gray-300 rounded-xl p-3.5 text-sm text-inkDark leading-relaxed whitespace-pre-line"></div>
+          </div>
+        </div>
+
+        <!-- 工具 (B)：🗺️ 臨時改行程 / 問路線對話框 -->
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-gray-200 space-y-3">
+          <h3 class="text-base font-extrabold text-inkDark">B. 🗺️ 臨時改行程／防迷路問路線</h3>
+          <textarea id="aiRouteQuestion" rows="2" placeholder="例如：我現在在吉祥寺，臨時想去神田神社，怎麼搭最不會轉錯車？"
+            class="w-full bg-bgSoft rounded-xl p-3 text-sm border border-gray-200 outline-none focus:border-inkDark text-inkDark"></textarea>
+          <button onclick="askAiRoute()" id="askAiRouteBtn" class="w-full bg-inkDark text-white text-sm font-extrabold py-3 rounded-xl active:scale-95 transition">
+            詢問 AI 防呆轉乘路線
+          </button>
+          <div id="aiRouteOutput" class="hidden bg-bgSoft border border-gray-300 rounded-xl p-3.5 text-sm text-inkDark leading-relaxed whitespace-pre-line"></div>
+        </div>
+
+        <!-- 工具 (C)：🗣️ 日文車站 / 餐廳溝通超大字卡產生器 -->
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-gray-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-inkDark">C. 🗣️ 日文溝通超大字卡產生器</h3>
+            <span class="text-[11px] font-bold text-gray-500">點擊字卡全螢幕放大</span>
+          </div>
+
+          <!-- 常用一鍵大字卡按鈕 -->
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="quickSelectJpCard(0)" class="text-xs font-bold bg-blue-50 text-metroBlue border border-blue-200 px-2.5 py-1.5 rounded-lg active:scale-95">
+              這班車有停三軒茶屋嗎？
+            </button>
+            <button onclick="quickSelectJpCard(1)" class="text-xs font-bold bg-blue-50 text-metroBlue border border-blue-200 px-2.5 py-1.5 rounded-lg active:scale-95">
+              往新宿的月台在哪？
+            </button>
+            <button onclick="quickSelectJpCard(2)" class="text-xs font-bold bg-blue-50 text-metroBlue border border-blue-200 px-2.5 py-1.5 rounded-lg active:scale-95">
+              請給我兩人位
+            </button>
+            <button onclick="quickSelectJpCard(3)" class="text-xs font-bold bg-blue-50 text-metroBlue border border-blue-200 px-2.5 py-1.5 rounded-lg active:scale-95">
+              往橋本(三麗鷗)月台？
+            </button>
+          </div>
+
+          <!-- 自訂中文即時翻譯成日文大字卡 -->
+          <div class="flex gap-2">
+            <input id="customJpPrompt" type="text" placeholder="輸入任何想問站務員或店員的中文..."
+              class="flex-1 bg-bgSoft text-xs font-medium rounded-xl px-3 py-2.5 border border-gray-200 outline-none focus:border-inkDark" />
+            <button onclick="createCustomJpCard()" class="bg-metroBlue text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl shrink-0 active:scale-95">
+              產生字卡
+            </button>
+          </div>
+
+          <!-- 字卡清單 -->
+          <div id="jpCardContainer" class="space-y-2 pt-1">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- 分頁 4：⚙️ 設定與旅伴分享                   -->
+      <!-- ========================================== -->
+      <section id="tab-settings" class="hidden p-3.5 space-y-3.5">
+
+        <!-- 旅伴匯入狀態提示條 (若透過 #share= 連結開啟會顯示) -->
+        <div id="sharedModeNotice" class="hidden bg-green-50 border-2 border-jrGreen rounded-2xl p-3.5 text-xs text-inkDark space-y-1">
+          <div class="font-extrabold text-jrGreen text-sm">🎉 已自動匯入主揪分享的專屬設定！</div>
+          <p class="leading-relaxed">API Key 已自動套用並遮罩保護，你不需要自己申請帳號或花費，直接點下方「📅 行程防呆」或「🤖 AI 救命」即可免費使用！</p>
+        </div>
+
+        <!-- 重點功能：一鍵產生「旅伴免設定專屬分享連結」 -->
+        <div class="bg-inkDark text-white rounded-2xl p-4 shadow-md space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-extrabold bg-jrGreen text-inkDark px-2 py-0.5 rounded uppercase">旅伴免費共用神器</span>
+              <h3 class="text-base font-extrabold mt-1">🔗 旅伴免設定專屬分享連結</h3>
+            </div>
+          </div>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            填好下方的 API Key 與雙人雷達房間後，點擊按鈕複製專屬網址傳到 LINE。旅伴點開連結就會<strong>自動匯入你的 API Key（全程扣你的額度、朋友零花費）</strong>並自動連線雙人位置！
+          </p>
+          <button onclick="generateAndCopyShareLink()" class="w-full bg-jrGreen hover:brightness-105 text-inkDark font-extrabold text-sm py-3.5 rounded-xl active:scale-95 transition shadow">
+            📋 複製「旅伴免設定專屬連結」傳給朋友
+          </button>
+        </div>
+
+        <!-- 雙引擎選擇與 API Key 設定 -->
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-gray-200 space-y-3.5">
+          <h3 class="text-base font-extrabold text-inkDark">🤖 雙引擎選擇與 API Key 設定</h3>
+          
+          <div>
+            <label class="block text-xs font-bold text-gray-500 mb-1.5">預設啟動的 AI 引擎</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="setEngine('claude')" id="set-engine-claude" class="py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition">
+                🟠 Claude 3.5 Sonnet
+              </button>
+              <button onclick="setEngine('gemini')" id="set-engine-gemini" class="py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition">
+                🔵 Gemini 2.5 Flash
+              </button>
+            </div>
+          </div>
+
+          <!-- Claude API Key 輸入框 -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-extrabold text-inkDark">Claude API Key（Anthropic）</label>
+              <span id="claudeKeyStatus" class="text-[11px] font-bold text-gray-400">未設定</span>
+            </div>
+            <input id="inputClaudeKey" type="password" placeholder="貼上 sk-ant-api03-... 開頭的 Key"
+              class="w-full bg-bgSoft rounded-xl px-3 py-2.5 text-sm border border-gray-200 outline-none focus:border-claudeOrange" />
+            <p class="text-[11px] text-gray-500">已內建瀏覽器直連標頭，兩人去東京 5 天狂用總花費約台幣 15～30 元。</p>
+          </div>
+
+          <!-- Gemini API Key 輸入框 -->
+          <div class="space-y-1 pt-1 border-t border-gray-100">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-extrabold text-inkDark">Gemini API Key（Google AI Studio）</label>
+              <span id="geminiKeyStatus" class="text-[11px] font-bold text-gray-400">未設定</span>
+            </div>
+            <input id="inputGeminiKey" type="password" placeholder="貼上 AIzaSy... 開頭的 Key"
+              class="w-full bg-bgSoft rounded-xl px-3 py-2.5 text-sm border border-gray-200 outline-none focus:border-geminiBlue" />
+            <p class="text-[11px] text-gray-500">Google AI Studio 提供免費額度，可當作備援或主力雙引擎隨時切換。</p>
+          </div>
+
+          <details class="bg-bgSoft rounded-xl p-3 text-xs text-gray-600 border border-gray-200">
+            <summary class="font-extrabold text-inkDark cursor-pointer">📖 簡易申請 Claude / Gemini API Key 教學</summary>
+            <div class="mt-2 space-y-2 leading-relaxed">
+              <p><strong>1. Claude API Key：</strong>前往 <span class="text-claudeOrange font-bold">console.anthropic.com</span> 登入 ➔ 點選「API Keys」➔「Create Key」複製 <code class="bg-gray-200 px-1 rounded">sk-ant-...</code> 貼上（需儲值最低 $5 美金，按量計費極省）。</p>
+              <p><strong>2. Gemini API Key：</strong>前往 <span class="text-geminiBlue font-bold">aistudio.google.com</span> 登入 ➔ 點選「Get API key」➔「Create API key」複製 <code class="bg-gray-200 px-1 rounded">AIza...</code> 貼上（免費額度即夠用）。</p>
+            </div>
+          </details>
+        </div>
+
+        <!-- 雙人雷達與名稱設定 -->
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-gray-200 space-y-3">
+          <h3 class="text-base font-extrabold text-inkDark">📡 雙人位置雷達設定</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-gray-500 mb-1">我的顯示名稱</label>
+              <input id="inputMyName" type="text" value="我 (WEILUN)" class="w-full bg-bgSoft rounded-xl px-3 py-2 text-sm font-bold border border-gray-200" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-500 mb-1">旅伴顯示名稱</label>
+              <input id="inputPartnerName" type="text" value="閩西" class="w-full bg-bgSoft rounded-xl px-3 py-2 text-sm font-bold border border-gray-200" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-500 mb-1">雙人同步房間代碼（兩人需填相同代碼）</label>
+            <input id="inputRoomCode" type="text" placeholder="例如：TOKYO2027" class="w-full bg-bgSoft rounded-xl px-3 py-2 text-sm border border-gray-200" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-500 mb-1">Firebase Realtime Database URL（選填）</label>
+            <input id="inputFirebaseUrl" type="text" placeholder="https://你的專案-default-rtdb.firebaseio.com" class="w-full bg-bgSoft rounded-xl px-3 py-2 text-sm border border-gray-200" />
+          </div>
+          <details class="bg-bgSoft rounded-xl p-3 text-xs text-gray-600 border border-gray-200">
+            <summary class="font-extrabold text-inkDark cursor-pointer">📖 如何開啟真實雙人 GPS 同步？（1 分鐘免費設定）</summary>
+            <ol class="list-decimal list-inside space-y-1 mt-2 leading-relaxed">
+              <li>開啟 <span class="text-metroBlue font-bold">console.firebase.google.com</span> 建立免費專案。</li>
+              <li>左側點選 <strong>Build ➔ Realtime Database ➔ Create Database</strong>（選 Test Mode）。</li>
+              <li>複製資料庫網址貼到上方，填好房間代碼並按「儲存設定」，再按上方「複製旅伴分享連結」傳給朋友即可！</li>
+            </ol>
+          </details>
+        </div>
+
+        <!-- 儲存按鈕 -->
+        <div class="flex gap-2">
+          <button onclick="saveSettings()" class="flex-1 bg-inkDark text-white font-extrabold text-sm py-3.5 rounded-xl active:scale-95 transition">
+            💾 儲存本機設定
+          </button>
+          <button onclick="clearAllSettings()" class="bg-gray-200 text-gray-700 font-bold text-xs px-4 py-3.5 rounded-xl active:scale-95 transition">
+            清除重設
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 底部固定四大導覽列                         -->
+    <!-- ========================================== -->
+    <nav class="fixed bottom-0 w-full max-w-[480px] bg-white/95 backdrop-blur border-t border-gray-200 z-30 px-2 py-1.5 flex justify-around items-center">
+      <button onclick="switchTab('itinerary')" id="nav-itinerary" class="flex-1 flex flex-col items-center py-1.5 rounded-xl text-inkDark font-extrabold bg-gray-100">
+        <span class="text-lg leading-none">📅</span>
+        <span class="text-[11px] mt-1">行程防呆</span>
+      </button>
+      <button onclick="switchTab('radar')" id="nav-radar" class="flex-1 flex flex-col items-center py-1.5 rounded-xl text-gray-400 font-semibold">
+        <span class="text-lg leading-none">📡</span>
+        <span class="text-[11px] mt-1">雙人雷達</span>
+      </button>
+      <button onclick="switchTab('ai')" id="nav-ai" class="flex-1 flex flex-col items-center py-1.5 rounded-xl text-gray-400 font-semibold">
+        <span class="text-lg leading-none">🤖</span>
+        <span class="text-[11px] mt-1">AI 救命</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="flex-1 flex flex-col items-center py-1.5 rounded-xl text-gray-400 font-semibold">
+        <span class="text-lg leading-none">⚙️</span>
+        <span class="text-[11px] mt-1">設定分享</span>
+      </button>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- 彈窗 1：目前位置選擇器（模擬點或真實 GPS）    -->
+    <!-- ========================================== -->
+    <div id="locationModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-inkDark">選擇目前所在地（即時重算距離與車班）</h3>
+          <button onclick="closeLocationModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 font-bold">✕</button>
+        </div>
+        <button onclick="fetchRealGps()" class="w-full bg-jrGreen text-inkDark font-extrabold text-sm py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-95 transition shadow-xs">
+          <span>🛰️ 抓取手機真實 GPS 定位</span>
+        </button>
+        <div class="text-xs font-bold text-gray-500 pt-1">或選擇東京主要車站模擬位置（出發前演練用）：</div>
+        <div id="presetLocGrid" class="grid grid-cols-2 gap-2">
+          <!-- JS 動態渲染 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 彈窗 2：自訂新目的地即時路線卡片             -->
+    <!-- ========================================== -->
+    <div id="customRouteModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold bg-blue-50 text-metroBlue px-2 py-0.5 rounded">即時新目的地防呆計算</span>
+            <h3 id="customModalTitle" class="text-lg font-extrabold text-inkDark mt-1">前往：神田神社</h3>
+          </div>
+          <button onclick="closeCustomModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 font-bold">✕</button>
+        </div>
+        <div class="bg-bgSoft rounded-2xl p-3.5 border border-gray-200 space-y-2 text-xs">
+          <div>出發地：<strong id="customModalOrigin" class="text-inkDark">池袋太陽城王子大飯店</strong></div>
+          <p id="customModalDesc" class="text-gray-700 leading-relaxed text-sm font-semibold"></p>
+          <div class="bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-amber-900 font-medium">
+            ⚠️ 防搭錯車守則：上車前請看月台電子看板確認「停靠站」，若不確定急行/特急是否有停該站，請一律搭乘「各駅停車（普通車）」最安全！
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <a id="customModalGmaps" href="#" target="_blank" rel="noopener noreferrer"
+            class="bg-inkDark text-white text-center text-xs font-extrabold py-3.5 rounded-xl">
+            🗺️ Google Maps 導航
+          </a>
+          <button onclick="sendCustomToAi()" class="bg-metroBlue text-white text-xs font-extrabold py-3.5 rounded-xl">
+            🤖 問 AI 怎麼走
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 彈窗 3：日文溝通全螢幕超大字卡               -->
+    <!-- ========================================== -->
+    <div id="jpFullscreenModal" class="hidden fixed inset-0 z-50 bg-inkDark text-white p-6 flex flex-col justify-between">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold bg-white/15 px-3 py-1 rounded-full">請直接將螢幕拿給日本站務員或店員看</span>
+        <button onclick="closeJpFullscreen()" class="w-10 h-10 rounded-full bg-white/20 text-white font-extrabold text-lg">✕</button>
+      </div>
+      <div class="my-auto text-center space-y-6">
+        <div id="jpFullZh" class="text-base text-gray-300 font-bold">這班車有停三軒茶屋站嗎？</div>
+        <div id="jpFullText" class="text-3xl sm:text-4xl font-black leading-snug tracking-wide text-white">
+          すみません、この電車は三軒茶屋駅に止まりますか？
+        </div>
+        <div id="jpFullRomaji" class="text-sm text-jrGreen font-mono">
+          Sumimasen, kono densha wa Sangenjaya-eki ni tomarimasu ka?
+        </div>
+      </div>
+      <button onclick="playJpSpeech()" class="w-full bg-metroBlue text-white font-extrabold text-base py-4 rounded-2xl active:scale-95 transition">
+        🔊 播放日文語音給對方聽
+      </button>
+    </div>
+
+    <!-- 輕量浮動提示 Toast -->
+    <div id="toastBanner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-inkDark text-white text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl border border-gray-700">
+      提示訊息
+    </div>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 預載核心資料：東京模擬車站與 2/14 ~ 2/18 行程
+    // ==========================================
+    const TOKYO_PRESETS = [
+      { id: 'ikebukuro', name: '池袋太陽城王子大飯店', station: '池袋站', lat: 35.7289, lng: 139.7198, desc: 'JR山手線 / 丸之內線' },
+      { id: 'shibuya', name: '澀谷站（忠犬八公口）', station: '澀谷站', lat: 35.6580, lng: 139.7016, desc: 'JR山手線 / 田園都市線' },
+      { id: 'sangenjaya', name: '三軒茶屋（四軒茶屋聖地）', station: '三軒茶屋站', lat: 35.6436, lng: 139.6713, desc: '東急田園都市線 / 世田谷線' },
+      { id: 'shinjuku', name: '新宿站（京王線西口）', station: '新宿站', lat: 35.6896, lng: 139.7006, desc: 'JR山手線 / 京王線 / 中央線' },
+      { id: 'kichijoji', name: '吉祥寺站／井之頭公園', station: '吉祥寺站', lat: 35.7031, lng: 139.5798, desc: 'JR中央線快速 / 京王井之頭線' },
+      { id: 'ueno', name: '上野站（公園口）', station: '上野站', lat: 35.7141, lng: 139.7741, desc: 'JR山手線 / 銀座線' }
+    ];
+
+    const ITINERARY_DAYS = [
+      {
+        id: 'day1',
+        tab: '2/14 (六)',
+        title: 'Day 1｜羽田進 ➔ 池袋 ➔ 澀谷P5基地 ➔ 明治神宮 ➔ 淺草晴空塔',
+        note: '週六無上班族通勤潮，路線一路順向往東走，20:00 準時結束共同主線。',
+        items: [
+          {
+            id: 'd1-1',
+            time: '00:50 - 08:00',
+            title: '羽田機場 T3 ➔ 池袋太陽城王子大飯店',
+            badge: '抵達寄放行李',
+            badgeStyle: 'bg-gray-100 text-gray-800',
+            lat: 35.7289, lng: 139.7198,
+            route: '羽田 T3 搭「東京單軌電車」至濱松町站 ➔ 轉「JR 山手線（外回り・往東京/上野方向）」至池袋站（約 50 分鐘）。',
+            warning: '🚨 池袋站出口極多！出閘門後務必盯緊黃底黑字「東口 (East Exit)」及「35號出口（Sunshine 60 通）」，走錯西口會繞一大圈。',
+            exit: '池袋站 東口 35 號出口（步行約 8 分鐘至飯店 1F 櫃檯免費寄放行李）',
+            info: '00:50 落地羽田 T3，可在航廈休息或去泉天空之湯補眠至 05:00 首班車。抵達太陽城王子大飯店 1F 櫃檯可免費寄放大行李箱。',
+            gmaps: 'Sunshine City Prince Hotel Tokyo'
+          },
+          {
+            id: 'd1-2',
+            time: '09:30 - 14:30',
+            title: '澀谷（P5 怪盜團初期基地巡禮）',
+            badge: 'P5 核心聖地',
+            badgeStyle: 'bg-red-50 text-red-700',
+            lat: 35.6580, lng: 139.7016,
+            route: '池袋站搭「JR 山手線（内回り・往新宿/澀谷方向）」直達澀谷站（約 16 分鐘，¥178）。',
+            warning: '⚠️ 澀谷站都更施工中，部分高架天橋已拆除。請直接走「ハチ公改札（忠犬八公出口）」出站，打卡十字路口（吉田演說點）與地下連絡通道。',
+            exit: '澀谷站 忠犬八公口（Hachiko Exit）',
+            info: '朝聖《Persona 5》怪盜團初期基地原型、站前十字路口與澀谷地下街打工場景。午餐在澀谷吃挽肉と米、極味屋或地下街定食。',
+            gmaps: 'Shibuya Crossing Tokyo'
+          },
+          {
+            id: 'd1-3',
+            time: '14:30 - 17:00',
+            title: '明治神宮 & 原宿表參道',
+            badge: '散步免搭車',
+            badgeStyle: 'bg-green-50 text-jrGreen',
+            lat: 35.6764, lng: 139.6993,
+            route: '從澀谷站宮益坂口沿著表參道林蔭大道散步前往原宿與明治神宮（步行約 15 分鐘，¥0）。',
+            warning: '💡 省車費防迷路：澀谷到原宿只有一站且車站出口離神宮南參道很遠，直接走路散步過去最順路！',
+            exit: '步行直達明治神宮南參道鳥居',
+            info: '參拜東京市中心最大的森林神社明治神宮，順逛原宿竹下通與表參道下午茶。',
+            gmaps: 'Meiji Jingu Tokyo'
+          },
+          {
+            id: 'd1-4',
+            time: '17:30 - 20:00',
+            title: '淺草寺雷門 & 晴空塔夜景',
+            badge: '共同主線收尾',
+            badgeStyle: 'bg-blue-50 text-metroBlue',
+            lat: 35.7148, lng: 139.7967,
+            route: '從「表參道站」搭東京 Metro 銀座線（橘色 G 線，往淺草方向）直達終點「淺草站」（約 30 分鐘，¥252）。',
+            warning: '✅ 銀座線終點站就是「淺草站」，上車一路坐到底絕對不會坐過站！出站認明「1 號出口」即達雷門。',
+            exit: '東京 Metro 銀座線 淺草站 1 號出口',
+            info: '拍攝夜晚點燈雷門大燈籠，過吾妻橋遠眺晴空塔夜景，晚餐在淺草吃大黑家天丼或平價拉麵。20:00 準時結束共同行程。',
+            gmaps: 'Senso-ji Kaminarimon Tokyo'
+          }
+        ]
+      },
+      {
+        id: 'day2',
+        tab: '2/15 (日)',
+        title: 'Day 2｜三軒茶屋（四軒茶屋） ➔ 吉祥寺 ➔ SOMETIME 爵士酒吧',
+        note: '純度 100% P5 靈魂朝聖日！特別注意三軒茶屋「絕對不能搭急行列車」。',
+        items: [
+          {
+            id: 'd2-1',
+            time: '09:30 - 13:30',
+            title: '三軒茶屋（P5「四軒茶屋」原型）',
+            badge: 'P5 靈魂聖地',
+            badgeStyle: 'bg-red-50 text-red-700',
+            lat: 35.6436, lng: 139.6713,
+            route: '池袋搭 JR 山手線至「澀谷站」➔ 轉「東急田園都市線（綠色 DT 線，往中央林間方向）」僅 2 站即達「三軒茶屋站」。',
+            warning: '🚨【超級防呆警告】① 東急田園都市線只搭「各駅停車（Local/普通車）」，急行與準急會直接過站不停！② 屋頂打擊練習場已「永久停業」，不用白跑一趟爬樓梯！',
+            exit: '三軒茶屋站 北口 B / 世田谷線出口',
+            info: '朝聖盧布朗咖啡館原型「Snack New Marina」、世田谷線車站與澡堂「千代の湯」外觀（白天未開門僅拍外觀）。午餐在老式純喫茶吃黑咖哩＋手沖咖啡（僅收現金）。',
+            gmaps: 'Sangenjaya Station Tokyo'
+          },
+          {
+            id: 'd2-2',
+            time: '14:00 - 17:45',
+            title: '吉祥寺逛街（SUNROAD & 口琴橫丁）',
+            badge: '終點站直達',
+            badgeStyle: 'bg-blue-50 text-metroBlue',
+            lat: 35.7031, lng: 139.5798,
+            route: '三軒茶屋搭田園都市線回「澀谷站」➔ 轉乘「京王井之頭線（IN 線）」直達終點「吉祥寺站」（約 20 分鐘）。',
+            warning: '✅ 吉祥寺是京王井之頭線的終點站，無論搭急行或各停都會到終點吉祥寺，上車安心休息即可！',
+            exit: '吉祥寺站 北口（Central / North Exit）',
+            info: '逛吉祥寺 SUNROAD 商店街、口琴橫丁古著與雜貨小店，必買 Satou 吉祥寺店現炸黑毛和牛牛肉丸。',
+            gmaps: 'Kichijoji Sunroad Shopping Street'
+          },
+          {
+            id: 'd2-3',
+            time: '18:00 - 20:00',
+            title: 'SOMETIME Jazz Bar 爵士酒吧晚餐',
+            badge: 'P5R 爵士俱樂部',
+            badgeStyle: 'bg-purple-50 text-purple-700',
+            lat: 35.7046, lng: 139.5792,
+            route: '吉祥寺站北口步行 3 分鐘即達。回程搭「JR 中央線快速（橘色車廂）」至新宿轉山手線回池袋。',
+            warning: '⚠️ 回程在吉祥寺搭 JR 回新宿時，請認明「橘色車廂（中央線快速）」，別搭成黃色車廂（中央總武線各停，會慢 15 分鐘）。',
+            exit: '吉祥寺站 北口 步行 3 分鐘（B1F）',
+            info: '《P5R》提升魅力與隊友能力的爵士俱樂部原型！紅磚地下室與現場 Live 演奏氛圍極佳（需提前官網預約 18:00/18:30 早場座位）。',
+            gmaps: 'SOMETIME Kichijoji'
+          }
+        ]
+      },
+      {
+        id: 'day3',
+        tab: '2/16 (一)',
+        title: 'Day 3｜三麗鷗彩虹樂園 ➔ 池袋宅區 ➔ 咒術聯名咖啡廳',
+        note: '週一避峰作戰：09:30 後出發避開早高峰，15:30 提早撤退避開 17:30 下班潮！',
+        items: [
+          {
+            id: 'd3-1',
+            time: '09:30 - 15:30',
+            title: '三麗鷗彩虹樂園（Sanrio Puroland）',
+            badge: '全室內樂園',
+            badgeStyle: 'bg-pink-50 text-pink-700',
+            lat: 35.6247, lng: 139.4292,
+            route: '池袋搭 JR 山手線至「新宿站」➔ 出 JR 閘門走「京王線西口」➔ 搭京王線準特急/急行（往橋本方向）至「京王多摩中心站」（約 30 分鐘）。',
+            warning: '🚨【最易搭錯支線警告】新宿出發的京王線有分「往京王八王子」與「往橋本」兩條支線！三麗鷗在「京王多摩中心站」，務必確認列車終點站寫「橋本 (Hashimoto)」才能上車！',
+            exit: '京王多摩中心站 中央口（步行 5 分鐘，沿路有可愛指標）',
+            info: '全室內吹暖氣不怕 2 月寒風，看大遊行與角色見面會。15:30 準時撤退回池袋，搶在 17:30 晚高峰前抵達！',
+            gmaps: 'Sanrio Puroland'
+          },
+          {
+            id: 'd3-2',
+            time: '16:30 - 18:30',
+            title: '池袋 Animate 總店 & 乙女路掃貨',
+            badge: '主場步行圈',
+            badgeStyle: 'bg-green-50 text-jrGreen',
+            lat: 35.7302, lng: 139.7165,
+            route: '就在太陽城王子大飯店旁步行 2～5 分鐘範圍，買完重物直接提回房間放！',
+            warning: '💡 乙女路二手店（K-BOOKS、駿河屋、Lashinbang）多在 20:00～20:30 打烊，Animate 本店開到 21:00，建議先逛乙女路再逛 Animate！',
+            exit: '太陽城王子大飯店側門出口直達乙女路',
+            info: '全球最大動漫旗艦店 Animate 池袋本店與乙女路二手周邊大本營最後掃貨。',
+            gmaps: 'Animate Ikebukuro Main Store'
+          },
+          {
+            id: 'd3-3',
+            time: '18:30 - 20:00',
+            title: '太陽城王子 1F《咒術迴戰》聯名咖啡廳',
+            badge: '閩西許願晚餐',
+            badgeStyle: 'bg-indigo-50 text-indigo-700',
+            lat: 35.7289, lng: 139.7198,
+            route: '就在入住的「池袋太陽城王子大飯店 1F Cafe & Dining Chef\'s Palette」，下樓即達！',
+            warning: '📅 聯名咖啡廳採期間官網預約制；若 2027 年 2 月檔期結束或客滿，無痛改吃樓下 Sunshine City 美食街或無敵家拉麵。',
+            exit: '池袋太陽城王子大飯店 1F 大廳旁',
+            info: '實現旅伴閩西的許願行程！主題甜點自助吧與角色特調飲品。',
+            gmaps: 'Cafe & Dining Chefs Palette Ikebukuro'
+          }
+        ]
+      },
+      {
+        id: 'day4',
+        tab: '2/17 (二)',
+        title: 'Day 4｜上野動物園 & P5 美術館 ➔ 井之頭恩賜公園',
+        note: '週二上野園區正常開放！下午從上野轉橘色中央線去井之頭公園散步。',
+        items: [
+          {
+            id: 'd4-1',
+            time: '09:30 - 13:30',
+            title: '上野動物園 ＋ P5 美術館（國立西洋美術館）',
+            badge: 'P5 美術館聖地',
+            badgeStyle: 'bg-red-50 text-red-700',
+            lat: 35.7154, lng: 139.7731,
+            route: '池袋站搭「JR 山手線（内回り・往東京/上野方向）」直達上野站（約 16 分鐘，¥178）。',
+            warning: '🚪 上野站非常大，出改札口請務必認明「公園改札（公園口 / Park Exit）」！走出來過斑馬線就是動物園與西洋美術館，走錯出口會繞遠路。',
+            exit: 'JR 上野站 公園口（Park Exit）',
+            info: '09:30 開園衝上野動物園（門票 ¥600），12:00 步行 3 分鐘至《P5》斑目美術館原型「國立西洋美術館」（常設展 ¥500）與「東京都美術館」。',
+            gmaps: 'The National Museum of Western Art Tokyo'
+          },
+          {
+            id: 'd4-2',
+            time: '14:15 - 17:30',
+            title: '井之頭恩賜公園（P5R 怪盜團聚會聖地）',
+            badge: 'P5R 約會聖地',
+            badgeStyle: 'bg-green-50 text-jrGreen',
+            lat: 35.6997, lng: 139.5736,
+            route: '上野搭 JR 山手線至「神田站」（5 分鐘）➔ 同站轉乘「JR 中央線快速（橘色線，往高尾/立川方向）」直達吉祥寺（約 25 分鐘）。',
+            warning: '🚪 抵達吉祥寺站後請走「南口（公園口）」，順著商店街往下走 5 分鐘就是井之頭公園七井橋！',
+            exit: '吉祥寺站 南口（公園口）步行 5 分鐘',
+            info: '漫步七井橋與湖畔步道，重溫《P5R》怪盜團聚會場景，可租天鵝船遊湖（僅收現金）。晚餐可在吉祥寺吃炸牛排，或回程在「御茶之水站」下車順訪神田神社。',
+            gmaps: 'Inokashira Park Tokyo'
+          }
+        ]
+      },
+      {
+        id: 'day5',
+        tab: '2/18 (四)',
+        title: 'Day 5｜東京國立博物館 ➔ 六義園吹上茶屋 ➔ 成田 T1 返台',
+        note: '不逛街文化散策日！17:15 回飯店拿行李，17:45 出發去日暮里轉 Skyliner。',
+        items: [
+          {
+            id: 'd5-1',
+            time: '10:15 - 13:30',
+            title: '東京國立博物館（國寶刀劍盔甲）',
+            badge: '收藏夾朝聖',
+            badgeStyle: 'bg-blue-50 text-metroBlue',
+            lat: 35.7188, lng: 139.7765,
+            route: '09:30 退房並於太陽城王子 1F 櫃檯免費寄放行李 ➔ 池袋搭 JR 山手線直達「上野站」（16 分鐘），從公園口步行 10 分鐘即達。',
+            warning: '💡 2 月室外寒冷，博物館內暖氣超舒服！記得攜帶學生證詢問售票窗口是否有優惠折扣。',
+            exit: 'JR 上野站 公園口 穿過上野公園步行 10 分鐘',
+            info: '欣賞日本國寶武士刀劍、戰國盔甲與浮世繪，充滿《P5》殿堂寶物庫氛圍（門票 ¥1,000）。午餐在上野公園內咖啡廳或車站周邊解決。',
+            gmaps: 'Tokyo National Museum'
+          },
+          {
+            id: 'd5-2',
+            time: '14:00 - 16:30',
+            title: '六義園（吹上茶屋現刷抹茶）',
+            badge: '湖畔庭園放空',
+            badgeStyle: 'bg-green-50 text-jrGreen',
+            lat: 35.7331, lng: 139.7464,
+            route: '上野站搭「JR 山手線（外回り・往池袋方向）」至「駒込站」（僅 4 站 10 分鐘，¥167），南口步行 7 分鐘入園。',
+            warning: '⏰ 湖畔「吹上茶屋」最後點餐時間為 16:30，且六義園離池袋只有 2 站（7 分鐘），最晚 16:45 離園回飯店拿行李時間最從容！',
+            exit: 'JR 駒込站 南口（步行 7 分鐘至正門）',
+            info: '江戶時代代表性迴游式庭園（門票 ¥300），在湖畔吹上茶屋點現刷宇治抹茶配和菓子（約 ¥900），坐著休息整理照片或用平板速寫。',
+            gmaps: 'Rikugien Gardens Tokyo'
+          },
+          {
+            id: 'd5-3',
+            time: '17:15 - 22:05',
+            title: '池袋領行李 ➔ 日暮里轉 Skyliner ➔ 成田 T1',
+            badge: '返台航班 MM627',
+            badgeStyle: 'bg-amber-100 text-amber-900',
+            lat: 35.7647, lng: 140.3863,
+            route: '17:45 池袋搭 JR 山手線（外回り）至「日暮里站」（12 分鐘）➔ 站內轉乘「京成電鐵 Skyliner 對號座」（36 分鐘，¥2,580）直達成田機場第 1 航廈（18:50 抵達）。',
+            warning: '🚨【返台兩大防呆重點】① 樂桃 MM627 在「成田第 1 航廈 (T1)」，請坐到終點站「成田空港駅」下車（千萬別在機場第 2 航廈提前下車！）。② 若遇 JR 山手線人身事故停駛，立刻出站攔計程車直奔日暮里站（約 20 分鐘）。',
+            exit: '日暮里站 京成線轉乘口（全程有電梯）➔ 成田機場第 1 航廈站',
+            info: '17:15 回太陽城王子拿大行李箱，18:50 抵達成田 T1 報到掛行李（距離 22:05 起飛整整預留 3 小時），晚餐在 T1 4F 美食街把日圓零錢花光！',
+            gmaps: 'Narita International Airport Terminal 1'
+          }
+        ]
+      }
+    ];
+
+    const PRESET_JP_CARDS = [
+      {
+        zh: '請問這班車有停「三軒茶屋站」嗎？（確認各站停車）',
+        jp: 'すみません、この電車は「三軒茶屋駅」に止まりますか？',
+        romaji: 'Sumimasen, kono densha wa Sangenjaya-eki ni tomarimasu ka?'
+      },
+      {
+        zh: '請問往「新宿」的月台在哪裡？',
+        jp: 'すみません、「新宿方面」のホームはどこですか？',
+        romaji: 'Sumimasen, Shinjuku homen no homu wa doko desu ka?'
+      },
+      {
+        zh: '不好意思，請給我兩位（餐廳候位/入座）。',
+        jp: 'すみません、2名（ふたり）です。席は空いていますか？',
+        romaji: 'Sumimasen, futari desu. Seki wa aite imasu ka?'
+      },
+      {
+        zh: '請問往「橋本方向（三麗鷗樂園）」的京王線月台在哪裡？',
+        jp: '京王線（橋本方面・京王多摩センター行き）のホームはどこですか？',
+        romaji: 'Keio-sen (Hashimoto homen / Keio-Tama-Center yuki) no homu wa doko desu ka?'
+      },
+      {
+        zh: '我要去成田機場「第 1 航廈（樂桃航空）」，請問要在哪裡轉車？',
+        jp: '成田空港「第1ターミナル（ピーチ）」へ行きたいです。どこで乗り換えますか？',
+        romaji: 'Narita Kuko Dai-ichi Terminal (Peach) e ikitai desu. Doko de norikaemasu ka?'
+      }
+    ];
+
+    // ==========================================
+    // 2. 全域狀態管理
+    // ==========================================
+    let appState = {
+      selectedDay: 'day1',
+      myLoc: { ...TOKYO_PRESETS[0], isRealGps: false },
+      partnerLoc: { lat: 35.7299, lng: 139.7186, name: '池袋太陽城 2F 寶可夢中心附近', updatedAt: '剛剛' },
+      config: {
+        engine: 'claude', // 'claude' | 'gemini'
+        claudeKey: '',
+        geminiKey: '',
+        myName: '我 (WEILUN)',
+        partnerName: '閩西',
+        roomCode: '',
+        firebaseUrl: '',
+        isSharedFromHost: false
+      },
+      jpCards: [...PRESET_JP_CARDS],
+      activeJpCard: PRESET_JP_CARDS[0],
+      pendingCustomDest: ''
+    };
+
+    let radarMap = null;
+    let myPin = null;
+    let partnerPin = null;
+    let pathLine = null;
+    let cloudTimer = null;
+
+    // ==========================================
+    // 3. 初始化與分享連結 (#share=...) 解碼機制
+    // ==========================================
+    window.onload = function () {
+      parseShareHashIfPresent();
+      loadLocalConfig();
+      syncConfigInputsUI();
+      updateEngineUI();
+      renderDayTabs();
+      renderItineraryCards();
+      renderPresetLocations();
+      renderJpCards();
+      updateLocationAndRadarUI();
+      startFirebaseSync();
+    };
+
+    // 解析旅伴打開的專屬分享連結 (#share=Base64Payload)
+    function parseShareHashIfPresent() {
+      try {
+        const hash = window.location.hash;
+        if (hash && hash.startsWith('#share=')) {
+          const encoded = hash.slice(7);
+          const jsonStr = decodeURIComponent(escape(atob(encoded)));
+          const sharedData = JSON.parse(jsonStr);
+          if (sharedData) {
+            appState.config = {
+              ...appState.config,
+              engine: sharedData.engine || 'claude',
+              claudeKey: sharedData.claudeKey || '',
+              geminiKey: sharedData.geminiKey || '',
+              roomCode: sharedData.roomCode || '',
+              firebaseUrl: sharedData.firebaseUrl || '',
+              myName: sharedData.partnerName || '閩西',
+              partnerName: sharedData.hostName || '主揪 (WEILUN)',
+              isSharedFromHost: true
+            };
+            localStorage.setItem('tyo_guard_dual_v2', JSON.stringify(appState.config));
+            // 清除網址列 hash 避免外流
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+            document.getElementById('sharedModeNotice').classList.remove('hidden');
+            showToast('🎉 已自動匯入主揪分享的 API 與雙人雷達設定！');
+          }
+        }
+      } catch (e) {
+        console.warn('分享連結解析失敗', e);
+      }
+    }
+
+    function loadLocalConfig() {
+      try {
+        const raw = localStorage.getItem('tyo_guard_dual_v2');
+        if (raw) {
+          appState.config = { ...appState.config, ...JSON.parse(raw) };
+        }
+      } catch (e) {
+        console.error('讀取本機設定失敗', e);
+      }
+    }
+
+    function syncConfigInputsUI() {
+      document.getElementById('inputMyName').value = appState.config.myName;
+      document.getElementById('inputPartnerName').value = appState.config.partnerName;
+      document.getElementById('inputClaudeKey').value = appState.config.claudeKey;
+      document.getElementById('inputGeminiKey').value = appState.config.geminiKey;
+      document.getElementById('inputRoomCode').value = appState.config.roomCode;
+      document.getElementById('inputFirebaseUrl').value = appState.config.firebaseUrl;
+
+      if (appState.config.isSharedFromHost) {
+        document.getElementById('sharedModeNotice').classList.remove('hidden');
+      }
+
+      document.getElementById('claudeKeyStatus').textContent = appState.config.claudeKey
+        ? (appState.config.isSharedFromHost ? '🟢 已由主揪分享啟用' : '🟢 已設定')
+        : '未設定';
+      document.getElementById('claudeKeyStatus').className = appState.config.claudeKey
+        ? 'text-[11px] font-bold text-jrGreen'
+        : 'text-[11px] font-bold text-gray-400';
+
+      document.getElementById('geminiKeyStatus').textContent = appState.config.geminiKey
+        ? (appState.config.isSharedFromHost ? '🟢 已由主揪分享啟用' : '🟢 已設定')
+        : '未設定';
+      document.getElementById('geminiKeyStatus').className = appState.config.geminiKey
+        ? 'text-[11px] font-bold text-jrGreen'
+        : 'text-[11px] font-bold text-gray-400';
+    }
+
+    function saveSettings() {
+      appState.config.myName = document.getElementById('inputMyName').value.trim() || '我 (WEILUN)';
+      appState.config.partnerName = document.getElementById('inputPartnerName').value.trim() || '閩西';
+      appState.config.claudeKey = document.getElementById('inputClaudeKey').value.trim();
+      appState.config.geminiKey = document.getElementById('inputGeminiKey').value.trim();
+      appState.config.roomCode = document.getElementById('inputRoomCode').value.trim();
+      appState.config.firebaseUrl = document.getElementById('inputFirebaseUrl').value.trim().replace(/\/$/, '');
+
+      localStorage.setItem('tyo_guard_dual_v2', JSON.stringify(appState.config));
+      syncConfigInputsUI();
+      updateEngineUI();
+      updateLocationAndRadarUI();
+      startFirebaseSync();
+      showToast('✅ 設定已儲存！');
+    }
+
+    function clearAllSettings() {
+      localStorage.removeItem('tyo_guard_dual_v2');
+      appState.config = {
+        engine: 'claude',
+        claudeKey: '',
+        geminiKey: '',
+        myName: '我 (WEILUN)',
+        partnerName: '閩西',
+        roomCode: '',
+        firebaseUrl: '',
+        isSharedFromHost: false
+      };
+      document.getElementById('sharedModeNotice').classList.add('hidden');
+      syncConfigInputsUI();
+      updateEngineUI();
+      updateLocationAndRadarUI();
+      showToast('已清除並重設為預設值');
+    }
+
+    // 一鍵產生「旅伴免設定專屬分享連結」
+    function generateAndCopyShareLink() {
+      // 先同步目前輸入框最新內容
+      saveSettings();
+      const payload = {
+        engine: appState.config.engine,
+        claudeKey: appState.config.claudeKey,
+        geminiKey: appState.config.geminiKey,
+        roomCode: appState.config.roomCode,
+        firebaseUrl: appState.config.firebaseUrl,
+        hostName: appState.config.myName,
+        partnerName: appState.config.partnerName
+      };
+
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      const baseUrl = window.location.href.split('#')[0];
+      const shareUrl = `${baseUrl}#share=${encoded}`;
+
+      const tempArea = document.createElement('textarea');
+      tempArea.value = shareUrl;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempArea);
+
+      showToast('📋 已複製「旅伴免設定專屬連結」！請直接貼到 LINE 傳給朋友');
+    }
+
+    // ==========================================
+    // 4. 雙引擎熱切換 (Claude 3.5 Sonnet / Gemini 2.5 Flash)
+    // ==========================================
+    function setEngine(engineName) {
+      appState.config.engine = engineName;
+      localStorage.setItem('tyo_guard_dual_v2', JSON.stringify(appState.config));
+      updateEngineUI();
+      showToast(`已切換 AI 引擎為：${engineName === 'claude' ? '🟠 Claude 3.5 Sonnet' : '🔵 Gemini 2.5 Flash'}`);
+    }
+
+    function updateEngineUI() {
+      const isClaude = appState.config.engine === 'claude';
+
+      // 頂部狀態列切換膠囊
+      const topC = document.getElementById('top-engine-claude');
+      const topG = document.getElementById('top-engine-gemini');
+      topC.className = isClaude
+        ? 'text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-claudeOrange text-white shadow-xs transition'
+        : 'text-[11px] font-bold px-2.5 py-1 rounded-lg text-gray-500 hover:text-inkDark transition';
+      topG.className = !isClaude
+        ? 'text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-geminiBlue text-white shadow-xs transition'
+        : 'text-[11px] font-bold px-2.5 py-1 rounded-lg text-gray-500 hover:text-inkDark transition';
+
+      // AI 救命頁與設定頁按鈕樣式
+      ['ai-btn-', 'set-engine-'].forEach(prefix => {
+        const btnC = document.getElementById(`${prefix}claude`);
+        const btnG = document.getElementById(`${prefix}gemini`);
+        if (btnC && btnG) {
+          btnC.className = isClaude
+            ? 'py-2.5 px-3 rounded-xl border-2 border-claudeOrange bg-orange-50 text-claudeOrange text-xs font-extrabold flex items-center justify-center gap-1 transition'
+            : 'py-2.5 px-3 rounded-xl border-2 border-gray-200 bg-bgSoft text-gray-500 text-xs font-bold flex items-center justify-center gap-1 transition';
+          btnG.className = !isClaude
+            ? 'py-2.5 px-3 rounded-xl border-2 border-geminiBlue bg-blue-50 text-geminiBlue text-xs font-extrabold flex items-center justify-center gap-1 transition'
+            : 'py-2.5 px-3 rounded-xl border-2 border-gray-200 bg-bgSoft text-gray-500 text-xs font-bold flex items-center justify-center gap-1 transition';
+        }
+      });
+
+      // AI 頁 Key 連線狀態徽章
+      const badge = document.getElementById('aiKeyBadge');
+      const hasActiveKey = isClaude ? Boolean(appState.config.claudeKey) : Boolean(appState.config.geminiKey);
+      if (hasActiveKey) {
+        badge.textContent = isClaude ? '🟢 已連線 Claude 3.5 Sonnet' : '🟢 已連線 Gemini 2.5 Flash';
+        badge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-green-50 text-jrGreen border border-green-200';
+      } else {
+        badge.textContent = `尚未填入 ${isClaude ? 'Claude' : 'Gemini'} Key（展示模擬模式）`;
+        badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+      }
+    }
+
+    // ==========================================
+    // 5. 分頁切換與 Toast 提示
+    // ==========================================
+    function switchTab(tab) {
+      ['itinerary', 'radar', 'ai', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        const nav = document.getElementById(`nav-${t}`);
+        nav.classList.remove('text-inkDark', 'font-extrabold', 'bg-gray-100');
+        nav.classList.add('text-gray-400', 'font-semibold');
+      });
+
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      const activeNav = document.getElementById(`nav-${tab}`);
+      activeNav.classList.remove('text-gray-400', 'font-semibold');
+      activeNav.classList.add('text-inkDark', 'font-extrabold', 'bg-gray-100');
+
+      if (tab === 'radar') {
+        setTimeout(() => renderOrUpdateRadarMap(), 60);
+      }
+    }
+
+    function showToast(text) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = text;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // ==========================================
+    // 6. 目前位置選擇器 (模擬點 / 真實 GPS)
+    // ==========================================
+    function openLocationModal() {
+      document.getElementById('locationModal').classList.remove('hidden');
+    }
+    function closeLocationModal() {
+      document.getElementById('locationModal').classList.add('hidden');
+    }
+
+    function renderPresetLocations() {
+      const grid = document.getElementById('presetLocGrid');
+      grid.innerHTML = TOKYO_PRESETS.map(p => `
+        <button onclick="selectPresetLoc('${p.id}')"
+          class="text-left p-2.5 rounded-xl bg-bgSoft hover:bg-blue-50 border border-gray-200 active:scale-95 transition">
+          <div class="text-xs font-extrabold text-inkDark truncate">${p.name}</div>
+          <div class="text-[10px] text-gray-500 truncate mt-0.5">${p.desc}</div>
+        </button>
+      `).join('');
+    }
+
+    function selectPresetLoc(id) {
+      const found = TOKYO_PRESETS.find(p => p.id === id);
+      if (!found) return;
+      appState.myLoc = { ...found, isRealGps: false };
+      document.getElementById('gpsDot').className = 'w-2 h-2 rounded-full bg-jrGreen inline-block';
+      document.getElementById('gpsModeLabel').textContent = '模擬定位（點擊切換或抓 GPS）';
+      document.getElementById('currentLocText').textContent = `📍 ${found.name}`;
+      closeLocationModal();
+      renderItineraryCards();
+      updateLocationAndRadarUI();
+      pushGpsToFirebase();
+      showToast(`已切換目前位置至：${found.name}`);
+    }
+
+    function fetchRealGps() {
+      if (!navigator.geolocation) {
+        showToast('此瀏覽器不支援 GPS 定位');
+        return;
+      }
+      showToast('🛰️ 正在抓取手機衛星 GPS 定位...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          let nearest = TOKYO_PRESETS[0];
+          let minD = Infinity;
+          TOKYO_PRESETS.forEach(p => {
+            const d = haversineMeters(lat, lng, p.lat, p.lng);
+            if (d < minD) { minD = d; nearest = p; }
+          });
+          const label = minD < 3500
+            ? `近 ${nearest.station}（約 ${Math.round(minD)}m）`
+            : `實時 GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+
+          appState.myLoc = {
+            id: 'gps',
+            name: label,
+            station: minD < 3500 ? nearest.station : '目前所在最近車站',
+            lat, lng,
+            isRealGps: true
+          };
+          document.getElementById('gpsDot').className = 'w-2 h-2 rounded-full bg-metroBlue gps-pulse inline-block';
+          document.getElementById('gpsModeLabel').textContent = '🛰️ 真實 GPS 即時追蹤中';
+          document.getElementById('currentLocText').textContent = `📍 ${label}`;
+          closeLocationModal();
+          renderItineraryCards();
+          updateLocationAndRadarUI();
+          pushGpsToFirebase();
+          showToast('✅ 已更新為真實 GPS 位置並重算路線');
+        },
+        () => {
+          showToast('無法取得定位權限，維持目前模擬位置');
+          closeLocationModal();
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    // ==========================================
+    // 7. 分頁 1：每日行程與搭車防呆卡片渲染
+    // ==========================================
+    function renderDayTabs() {
+      const row = document.getElementById('dayTabsRow');
+      row.innerHTML = ITINERARY_DAYS.map(d => {
+        const active = d.id === appState.selectedDay;
+        return `
+          <button onclick="selectDay('${d.id}')"
+            class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${
+              active ? 'bg-inkDark text-white shadow-xs' : 'bg-white text-gray-600 border border-gray-200'
+            }">
+            ${d.tab}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectDay(dayId) {
+      appState.selectedDay = dayId;
+      renderDayTabs();
+      renderItineraryCards();
+    }
+
+    function renderItineraryCards() {
+      const day = ITINERARY_DAYS.find(d => d.id === appState.selectedDay);
+      if (!day) return;
+
+      document.getElementById('dayBannerBox').innerHTML = `
+        <div class="text-sm font-extrabold text-inkDark">${day.title}</div>
+        <p class="text-xs text-gray-600 mt-1 leading-relaxed">${day.note}</p>
+      `;
+
+      const container = document.getElementById('itineraryCardsContainer');
+      container.innerHTML = day.items.map(item => {
+        const distM = haversineMeters(appState.myLoc.lat, appState.myLoc.lng, item.lat, item.lng);
+        const distKm = (distM / 1000).toFixed(1);
+        const estMin = distM < 1200 ? Math.max(3, Math.round(distM / 75)) : Math.max(12, Math.round(distKm * 3.1 + 8));
+        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${appState.myLoc.lat},${appState.myLoc.lng}&destination=${encodeURIComponent(item.gmaps)}&travelmode=transit`;
+
+        // 動態起點銜接提醒
+        const originPrefix = (distM < 1200)
+          ? `🟢 你目前就在附近（約 ${Math.round(distM)}m），步行約 ${estMin} 分鐘即達！`
+          : `📍 從「${appState.myLoc.name}」出發（距 ${distKm} km｜預估 ${estMin} 分鐘）：`;
+
+        return `
+          <article class="bg-white rounded-2xl p-4 shadow-xs border border-gray-200 space-y-3">
+            <!-- 時間與標籤 -->
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-gray-500 bg-bgSoft px-2.5 py-1 rounded-lg border border-gray-200">${item.time}</span>
+              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${item.badgeStyle}">${item.badge}</span>
+            </div>
+
+            <!-- 目的地標題 -->
+            <h3 class="text-base font-extrabold text-inkDark leading-snug">${item.title}</h3>
+
+            <!-- 搭乘路線框 -->
+            <div class="bg-bgSoft rounded-xl p-3 border border-gray-200 space-y-1.5">
+              <div class="text-[11px] font-extrabold text-metroBlue">${originPrefix}</div>
+              <div class="text-xs font-bold text-inkDark leading-relaxed">${item.route}</div>
+              <div class="text-[11px] font-bold text-gray-600 pt-1 border-t border-gray-200">
+                🚪 出口指引：${item.exit}
+              </div>
+            </div>
+
+            <!-- 月台/方向防呆警告 -->
+            <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs font-bold text-amber-950 leading-relaxed">
+              ${item.warning}
+            </div>
+
+            <!-- 目的地介紹 -->
+            <p class="text-xs text-gray-600 leading-relaxed">${item.info}</p>
+
+            <!-- 雙行動按鈕：Google Maps 導航 & 問 AI 怎麼走 -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+                class="bg-inkDark text-white text-center text-xs font-extrabold py-3 rounded-xl active:scale-95 transition">
+                🗺️ Google Maps 導航
+              </a>
+              <button onclick="askAiForSpot('${item.id}')"
+                class="bg-blue-50 hover:bg-blue-100 text-metroBlue border border-blue-200 text-xs font-extrabold py-3 rounded-xl active:scale-95 transition">
+                🤖 問 AI 怎麼走
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function askAiForSpot(spotId) {
+      let target = null;
+      ITINERARY_DAYS.forEach(d => {
+        const f = d.items.find(i => i.id === spotId);
+        if (f) target = f;
+      });
+      if (!target) return;
+
+      switchTab('ai');
+      const promptBox = document.getElementById('aiRouteQuestion');
+      promptBox.value = `我現在在「${appState.myLoc.name}」，正要去「${target.title}」。請給我最不容易走錯月台、不會搭錯車種（避開特急/急行過站）的詳細轉乘步驟與站內走路方向！`;
+      askAiRoute();
+    }
+
+    // 任意新地點查詢
+    function searchCustomDestination() {
+      const dest = document.getElementById('customDestInput').value.trim();
+      if (!dest) {
+        showToast('請輸入想去的東京車站或景點名稱');
+        return;
+      }
+      appState.pendingCustomDest = dest;
+      document.getElementById('customModalTitle').textContent = `前往：${dest}`;
+      document.getElementById('customModalOrigin').textContent = appState.myLoc.name;
+      document.getElementById('customModalDesc').textContent = `從「${appState.myLoc.name}」出發前往「${dest}」。建議優先搭乘 JR 山手線或東京 Metro 地鐵轉乘，避開複雜私鐵直通運轉。`;
+      document.getElementById('customModalGmaps').href = `https://www.google.com/maps/dir/?api=1&origin=${appState.myLoc.lat},${appState.myLoc.lng}&destination=${encodeURIComponent(dest + ' 東京')}&travelmode=transit`;
+      document.getElementById('customRouteModal').classList.remove('hidden');
+    }
+
+    function closeCustomModal() {
+      document.getElementById('customRouteModal').classList.add('hidden');
+    }
+
+    function sendCustomToAi() {
+      closeCustomModal();
+      switchTab('ai');
+      document.getElementById('aiRouteQuestion').value = `我現在在「${appState.myLoc.name}」，臨時想去「${appState.pendingCustomDest}」，怎麼搭電車最不會轉錯車或走錯月台？`;
+      askAiRoute();
+    }
+
+    // ==========================================
+    // 8. 分頁 2：雙人位置雷達 (Leaflet + Firebase 同步)
+    // ==========================================
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const p1 = lat1 * Math.PI / 180;
+      const p2 = lat2 * Math.PI / 180;
+      const dp = (lat2 - lat1) * Math.PI / 180;
+      const dl = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dp / 2) * Math.sin(dp / 2) +
+                Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function updateLocationAndRadarUI() {
+      const dist = Math.round(haversineMeters(appState.myLoc.lat, appState.myLoc.lng, appState.partnerLoc.lat, appState.partnerLoc.lng));
+      const shortDist = dist >= 1000 ? `${(dist / 1000).toFixed(1)}km` : `${dist}m`;
+      const longDist = dist >= 1000 ? `${(dist / 1000).toFixed(2)} 公里` : `${dist} 公尺`;
+      const walkMin = Math.max(1, Math.round(dist / 75));
+
+      document.getElementById('headerPartnerName').textContent = appState.config.partnerName;
+      document.getElementById('headerDistBadge').textContent = `距 ${shortDist}`;
+      document.getElementById('radarPartnerLabel1').textContent = appState.config.partnerName;
+      document.getElementById('mapLegendMe').textContent = appState.config.myName;
+      document.getElementById('mapLegendPartner').textContent = appState.config.partnerName;
+      document.getElementById('radarDistBig').textContent = longDist;
+      document.getElementById('radarWalkBig').textContent = dist > 2500 ? '建議搭電車會合' : `約 ${walkMin} 分鐘`;
+
+      if (appState.config.firebaseUrl && appState.config.roomCode) {
+        document.getElementById('radarSyncNote').textContent = `🟢 雲端房間 [${appState.config.roomCode}] 已連線，每 10 秒自動同步`;
+      } else {
+        document.getElementById('radarSyncNote').textContent = '目前為演示模擬模式（可至設定頁綁定雲端同步）';
+      }
+
+      if (radarMap) {
+        renderOrUpdateRadarMap();
+      }
+    }
+
+    function renderOrUpdateRadarMap() {
+      if (!radarMap) {
+        radarMap = L.map('leafletRadarMap', { zoomControl: false }).setView([appState.myLoc.lat, appState.myLoc.lng], 16);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap',
+          maxZoom: 19
+        }).addTo(radarMap);
+      }
+      radarMap.invalidateSize();
+
+      const meIcon = L.divIcon({
+        className: 'pin-me',
+        html: `<div style="background:#74B816;width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+
+      const partnerIcon = L.divIcon({
+        className: 'pin-partner',
+        html: `<div style="background:#009BBF;width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+
+      if (myPin) radarMap.removeLayer(myPin);
+      if (partnerPin) radarMap.removeLayer(partnerPin);
+      if (pathLine) radarMap.removeLayer(pathLine);
+
+      myPin = L.marker([appState.myLoc.lat, appState.myLoc.lng], { icon: meIcon })
+        .addTo(radarMap)
+        .bindPopup(`<b>${appState.config.myName}</b><br>${appState.myLoc.name}`);
+
+      partnerPin = L.marker([appState.partnerLoc.lat, appState.partnerLoc.lng], { icon: partnerIcon })
+        .addTo(radarMap)
+        .bindPopup(`<b>${appState.config.partnerName}</b><br>${appState.partnerLoc.name || '即時位置'}`);
+
+      pathLine = L.polyline([
+        [appState.myLoc.lat, appState.myLoc.lng],
+        [appState.partnerLoc.lat, appState.partnerLoc.lng]
+      ], { color: '#009BBF', weight: 3, dashArray: '6, 6' }).addTo(radarMap);
+
+      const bounds = L.latLngBounds([
+        [appState.myLoc.lat, appState.myLoc.lng],
+        [appState.partnerLoc.lat, appState.partnerLoc.lng]
+      ]);
+      radarMap.fitBounds(bounds, { padding: [45, 45], maxZoom: 17 });
+    }
+
+    function simulatePartnerMove() {
+      const dLat = (Math.random() - 0.5) * 0.004;
+      const dLng = (Math.random() - 0.5) * 0.004;
+      appState.partnerLoc = {
+        lat: appState.myLoc.lat + dLat,
+        lng: appState.myLoc.lng + dLng,
+        name: '池袋乙女路／Animate 周邊移動中',
+        updatedAt: '剛剛'
+      };
+      updateLocationAndRadarUI();
+      showToast(`已模擬更新「${appState.config.partnerName}」的位置`);
+    }
+
+    function copyGpsToClipboard() {
+      const msg = `【東京防迷路定位】${appState.config.myName} 目前在「${appState.myLoc.name}」：https://www.google.com/maps?q=${appState.myLoc.lat},${appState.myLoc.lng}`;
+      const ta = document.createElement('textarea');
+      ta.value = msg;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('📋 已複製定位網址，可直接貼到 LINE 傳給旅伴！');
+    }
+
+    function navigateToPartner() {
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${appState.myLoc.lat},${appState.myLoc.lng}&destination=${appState.partnerLoc.lat},${appState.partnerLoc.lng}&travelmode=walking`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // Firebase Realtime DB 雲端每 10 秒同步
+    function startFirebaseSync() {
+      if (cloudTimer) clearInterval(cloudTimer);
+      if (!appState.config.firebaseUrl || !appState.config.roomCode) return;
+      syncFirebaseOnce();
+      cloudTimer = setInterval(syncFirebaseOnce, 10000);
+    }
+
+    async function pushGpsToFirebase() {
+      if (!appState.config.firebaseUrl || !appState.config.roomCode) return;
+      const key = encodeURIComponent(appState.config.myName);
+      const url = `${appState.config.firebaseUrl}/rooms/${appState.config.roomCode}/${key}.json`;
+      try {
+        await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            lat: appState.myLoc.lat,
+            lng: appState.myLoc.lng,
+            name: appState.myLoc.name,
+            updatedAt: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
+          })
+        });
+      } catch (e) {
+        console.warn('上傳雲端定位失敗', e);
+      }
+    }
+
+    async function syncFirebaseOnce() {
+      await pushGpsToFirebase();
+      const url = `${appState.config.firebaseUrl}/rooms/${appState.config.roomCode}.json`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data) return;
+        const otherKey = Object.keys(data).find(k => decodeURIComponent(k) !== appState.config.myName);
+        if (otherKey && data[otherKey]) {
+          appState.partnerLoc = data[otherKey];
+          updateLocationAndRadarUI();
+        }
+      } catch (e) {
+        console.warn('讀取雲端定位失敗', e);
+      }
+    }
+
+    // ==========================================
+    // 9. 分頁 3：雙引擎 AI 呼叫核心 (Claude 3.5 Sonnet & Gemini 2.5 Flash)
+    // ==========================================
+    async function invokeDualAiEngine(promptText, base64Data = null, mimeType = 'image/jpeg') {
+      const engine = appState.config.engine;
+
+      if (engine === 'claude') {
+        const apiKey = appState.config.claudeKey;
+        if (!apiKey) return null;
+
+        const contentBlocks = [];
+        if (base64Data) {
+          contentBlocks.push({
+            type: 'image',
+            source: {
+              type: 'base64',
+              media_type: mimeType,
+              data: base64Data
+            }
+          });
+        }
+        contentBlocks.push({ type: 'text', text: promptText });
+
+        const response = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'content-type': 'application/json',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model: 'claude-3-5-sonnet-20241022',
+            max_tokens: 1024,
+            messages: [{ role: 'user', content: contentBlocks }]
+          })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`Claude API 錯誤 (${response.status}): ${errText.slice(0, 80)}`);
+        }
+        const json = await response.json();
+        return json.content?.[0]?.text || 'Claude 未回傳內容，請再試一次。';
+
+      } else {
+        const apiKey = appState.config.geminiKey;
+        if (!apiKey) return null;
+
+        const parts = [{ text: promptText }];
+        if (base64Data) {
+          parts.push({
+            inline_data: {
+              mime_type: mimeType,
+              data: base64Data
+            }
+          });
+        }
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] })
+        });
+
+        if (!response.ok) {
+          throw new Error(`Gemini API 錯誤 (${response.status})`);
+        }
+        const json = await response.json();
+        return json.candidates?.[0]?.content?.parts?.[0]?.text || 'Gemini 未回傳內容，請再試一次。';
+      }
+    }
+
+    // 工具 (A)：📷 拍月台 / 指示牌辨識指路
+    function handleSignPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async function (e) {
+        const dataUrl = e.target.result;
+        const base64Only = dataUrl.split(',')[1];
+        document.getElementById('signPreviewImage').src = dataUrl;
+        document.getElementById('signResultWrapper').classList.remove('hidden');
+
+        const outBox = document.getElementById('signAiOutput');
+        const engineLabel = appState.config.engine === 'claude' ? '🟠 Claude 3.5 Sonnet' : '🔵 Gemini 2.5 Flash';
+        outBox.textContent = `⏳ 正在呼叫 ${engineLabel} 翻譯指示牌並檢查月台與車種...`;
+
+        const prompt = `你是精通東京鐵路的台灣在地導遊。旅客目前位置在「${appState.myLoc.name}」，拍了一張日本車站或月台指示牌。請用繁體中文條列式清楚回答：
+1. 這張照片上的日文寫了什麼（路線名、行先終點站、月台編號、車種如各駅停車/急行/特急）？
+2. 防搭錯車提醒：這班車或這個出口方向容易坐過站或搭錯支線嗎？該往哪邊走最安全？`;
+
+        try {
+          const reply = await invokeDualAiEngine(prompt, base64Only, file.type);
+          if (reply) {
+            outBox.textContent = reply;
+          } else {
+            outBox.textContent = `【離線演示模擬回應｜請至「⚙️ 設定分享」貼上 ${appState.config.engine === 'claude' ? 'Claude' : 'Gemini'} API Key 啟用真實辨識】\n\n1. 看板判讀重点：請核對電子看板上的「種別（列車等級）」與「行先（終點站）」。\n2. 防搭錯車守則：若要去三軒茶屋或中小站，看到紅/橘色的「急行 (Express)」或「特急」請先不要上車，等下一班「各駅停車 (Local)」最安全！`;
+          }
+        } catch (err) {
+          outBox.textContent = `⚠️ AI 辨識失敗：${err.message}\n請檢查網路連線或確認 API Key 是否正確。`;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // 工具 (B)：🗺️ 臨時改行程 / 問路線對話框
+    async function askAiRoute() {
+      const q = document.getElementById('aiRouteQuestion').value.trim();
+      if (!q) {
+        showToast('請輸入想問的路線問題');
+        return;
+      }
+      const btn = document.getElementById('askAiRouteBtn');
+      const outBox = document.getElementById('aiRouteOutput');
+      const engineLabel = appState.config.engine === 'claude' ? '🟠 Claude 3.5' : '🔵 Gemini 2.5';
+
+      btn.disabled = true;
+      btn.textContent = `⏳ ${engineLabel} 正在規劃防呆路線...`;
+      outBox.classList.remove('hidden');
+      outBox.textContent = '正在分析東京電車路線與月台方向...';
+
+      const prompt = `你是東京自由行防迷路專家。旅客目前所在位置：「${appState.myLoc.name}」。問題：「${q}」。
+請用繁體中文給出最簡單、最不容易走錯月台的轉乘步驟，包含：① 搭乘路線顏色與名稱 ② 列車終點站方向 ③ 是否要避開急行/特急 ④ 建議走哪個出口。`;
+
+      try {
+        const reply = await invokeDualAiEngine(prompt);
+        if (reply) {
+          outBox.textContent = reply;
+        } else {
+          outBox.textContent = `【離線演示模擬回應｜貼上 API Key 可回答東京任意即時路線】\n從「${appState.myLoc.name}」出發：\n1. 優先搭乘 JR 山手線或東京 Metro 地鐵至最近轉乘大站（新宿、神田或澀谷）。\n2. 轉乘私鐵時，務必抬頭確認月台看板的「終點站方向」與「各駅停車」標示，避免誤搭特急過站。\n3. 抵達目的站後，依循黃底黑字「出口案内」指標出站。`;
+        }
+      } catch (err) {
+        outBox.textContent = `⚠️ 查詢失敗：${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '詢問 AI 防呆轉乘路線';
+      }
+    }
+
+    // 工具 (C)：🗣️ 日文車站 / 餐廳溝通超大字卡
+    function renderJpCards() {
+      const box = document.getElementById('jpCardContainer');
+      box.innerHTML = appState.jpCards.map((c, idx) => `
+        <div onclick="openJpFullscreen(${idx})"
+          class="p-3 rounded-xl bg-bgSoft hover:bg-blue-50/70 border border-gray-200 cursor-pointer active:scale-[0.99] transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-metroBlue">${c.zh}</span>
+            <span class="text-[10px] font-extrabold bg-white px-2 py-0.5 rounded border border-gray-300 text-inkDark shrink-0">全螢幕 ⤢</span>
+          </div>
+          <div class="text-sm font-extrabold text-inkDark mt-1.5 leading-snug">${c.jp}</div>
+          <div class="text-[11px] text-gray-500 font-mono mt-0.5">${c.romaji}</div>
+        </div>
+      `).join('');
+    }
+
+    function quickSelectJpCard(idx) {
+      openJpFullscreen(idx);
+    }
+
+    async function createCustomJpCard() {
+      const zh = document.getElementById('customJpPrompt').value.trim();
+      if (!zh) {
+        showToast('請輸入想翻譯成日文大字卡的中文');
+        return;
+      }
+      showToast('正在產生禮貌日文溝通字卡...');
+      const prompt = `請將以下台灣旅客在東京車站或餐廳想問日本人的中文，翻譯成自然禮貌的日文，並嚴格只回傳純 JSON 格式（不要有任何 markdown 標記或額外文字）：
+{"zh": "${zh}", "jp": "日文句子", "romaji": "羅馬拼音"}`;
+
+      try {
+        const reply = await invokeDualAiEngine(prompt);
+        if (reply) {
+          const cleaned = reply.replace(/```json|```/g, '').trim();
+          const parsed = JSON.parse(cleaned);
+          appState.jpCards.unshift(parsed);
+        } else {
+          appState.jpCards.unshift({
+            zh,
+            jp: `すみません、「${zh}」について教えていただけますか？`,
+            romaji: 'Sumimasen, kore ni tsuite oshiete itadakemasu ka? (貼上 API Key 可精準翻譯任意句子)'
+          });
+        }
+        document.getElementById('customJpPrompt').value = '';
+        renderJpCards();
+        openJpFullscreen(0);
+      } catch (e) {
+        showToast('翻譯解析失敗，請再試一次');
+      }
+    }
+
+    function openJpFullscreen(idx) {
+      const card = appState.jpCards[idx];
+      if (!card) return;
+      appState.activeJpCard = card;
+      document.getElementById('jpFullZh').textContent = card.zh;
+      document.getElementById('jpFullText').textContent = card.jp;
+      document.getElementById('jpFullRomaji').textContent = card.romaji;
+      document.getElementById('jpFullscreenModal').classList.remove('hidden');
+    }
+
+    function closeJpFullscreen() {
+      document.getElementById('jpFullscreenModal').classList.add('hidden');
+    }
+
+    function playJpSpeech() {
+      if (!('speechSynthesis' in window)) {
+        showToast('此瀏覽器不支援日文語音朗讀');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(appState.activeJpCard.jp);
+      u.lang = 'ja-JP';
+      u.rate = 0.9;
+      window.speechSynthesis.speak(u);
+    }
+  </script>
+</body>
+</html>
