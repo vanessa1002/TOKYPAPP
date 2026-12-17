@@ -121,6 +121,11 @@
           <button onclick="switchTab('ai'); setTimeout(()=>document.getElementById('jpCardSection').scrollIntoView({behavior:'smooth'}), 100)" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">🗣️</span><span class="text-[11px] font-bold">日文字卡</span></button>
           <button onclick="switchTab('radar')" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">📡</span><span class="text-[11px] font-bold">找旅伴</span></button>
         </div>
+        <button onclick="goHome()" class="w-full flex items-center gap-3 bg-[#1A73E8] text-white rounded-2xl px-4 py-3.5 text-left active:scale-[0.99] transition">
+          <span class="text-2xl">🏠</span>
+          <span class="flex-1"><span class="block text-base font-extrabold">我要回家</span><span class="block text-xs text-white/80">從目前位置回太陽城王子大飯店</span></span>
+          <span class="text-white/70 text-lg">›</span>
+        </button>
         <div id="homeAlerts" class="space-y-2"></div>
         <div class="bg-white rounded-3xl p-4 border border-gray-100">
           <div class="flex items-center justify-between mb-2">
@@ -590,7 +595,7 @@ const PRESET_JP_CARDS = [
 const state = {
   user: null, isAdmin: false, entered: false, connected: false,
   config: { ...DEFAULT_CONFIG },
-  members: {}, locations: {}, banned: {}, removed: {}, emails: {}, detailsOpen: { removed: false, banned: false },
+  members: {}, locations: {}, banned: {}, removed: {}, emails: {}, detailsOpen: { removed: false, banned: false, taxfree: false },
   myLoc: { ...TOKYO_PRESETS[0], label: TOKYO_PRESETS[0].name, sim: true, acc: null },
   locMode: localStorage.getItem('tg_locmode') || 'sim',
   sharing: localStorage.getItem('tg_sharing') !== 'off',
@@ -1665,7 +1670,8 @@ const LINES = {
   inokashira: { name: '京王井之頭線', short: 'IN', color: '#7A3E98' },
   keio: { name: '京王線', short: 'KO', color: '#DD0077' },
   monorail: { name: '東京單軌電車', short: 'MO', color: '#1E6FBA' },
-  skyliner: { name: '京成 Skyliner', short: 'SL', color: '#0B3B8C' }
+  skyliner: { name: '京成 Skyliner', short: 'SL', color: '#0B3B8C' },
+  marunouchi: { name: 'Metro 丸之內線', short: 'M', color: '#F62E36' }
 };
 const W = (min, text) => ({ t: 'walk', min, text });
 const R = (line, from, to, dir, min, stops, note = '') => ({ t: 'rail', line, from, to, dir, min, stops, note });
@@ -1845,7 +1851,21 @@ function openRoute(key, backFn = '') {
   const { tr } = f;
   const dest = f.it?.gmaps || '';
   const gm = dest ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=transit` : '';
-  const steps = tr.steps.map((s, i) => {
+  const steps = stepsHtml(tr);
+  openSheet(`${sheetHead(esc(f.title), backFn)}
+    <div class="flex items-end justify-between -mt-2 mb-4">
+      <div><span class="text-2xl font-extrabold">${transitMin(tr)}</span><span class="text-sm font-bold"> 分</span></div>
+      <div class="text-right"><div class="text-lg font-extrabold">${tr.fare ? `約 ${fmtYen(tr.fare)}` : '免費'}</div><div class="text-[10px] text-gray-400">IC 卡估算・以現場為準</div></div>
+    </div>
+    <div class="bg-gray-50 rounded-2xl p-4">${steps}</div>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      ${gm ? `<a href="${gm}" target="_blank" rel="noopener" class="bg-[#1A73E8] text-white text-center text-xs font-bold py-3 rounded-xl">🗺️ Google Maps 即時路線</a>` : '<div></div>'}
+      <button onclick="quickTransportExpense('${key}')" class="bg-gray-100 text-xs font-bold py-3 rounded-xl">🧾 記這段車資</button>
+    </div>`);
+}
+
+function stepsHtml(tr) {
+  return tr.steps.map((s, i) => {
     if (s.t === 'walk') return `
       <div class="flex gap-3">
         <div class="w-8 flex flex-col items-center"><div class="flex-1 border-l-[3px] border-dotted border-gray-300"></div></div>
@@ -1869,16 +1889,6 @@ function openRoute(key, backFn = '') {
         </div>
       </div>`;
   }).join('');
-  openSheet(`${sheetHead(esc(f.title), backFn)}
-    <div class="flex items-end justify-between -mt-2 mb-4">
-      <div><span class="text-2xl font-extrabold">${transitMin(tr)}</span><span class="text-sm font-bold"> 分</span></div>
-      <div class="text-right"><div class="text-lg font-extrabold">${tr.fare ? `約 ${fmtYen(tr.fare)}` : '免費'}</div><div class="text-[10px] text-gray-400">IC 卡估算・以現場為準</div></div>
-    </div>
-    <div class="bg-gray-50 rounded-2xl p-4">${steps}</div>
-    <div class="grid grid-cols-2 gap-2 mt-4">
-      ${gm ? `<a href="${gm}" target="_blank" rel="noopener" class="bg-[#1A73E8] text-white text-center text-xs font-bold py-3 rounded-xl">🗺️ Google Maps 即時路線</a>` : '<div></div>'}
-      <button onclick="quickTransportExpense('${key}')" class="bg-gray-100 text-xs font-bold py-3 rounded-xl">🧾 記這段車資</button>
-    </div>`);
 }
 
 function openDayTransit(dayId) {
@@ -1921,7 +1931,7 @@ function quickTransportExpense(key) {
 // ---------------- 記帳 ----------------
 const EXP_CATS = {
   food: { name: '餐飲', icon: '🍜', color: '#F59E0B', subs: ['早餐', '午餐', '晚餐', '點心', '飲料', '宵夜'] },
-  souvenir: { name: '伴手禮', icon: '🎁', color: '#EC4899', subs: ['免稅（收據要留）', '含稅'] },
+  souvenir: { name: '伴手禮', icon: '🎁', color: '#EC4899', subs: ['免稅（要退稅）', '含稅（不退稅）'] },
   shopping: { name: '購物', icon: '🛍️', color: '#8B5CF6', subs: ['藥妝', '服飾', '動漫周邊', '電器', '其他'] },
   transport: { name: '交通', icon: '🚃', color: '#0EA5E9', subs: ['電車／地鐵', '機場交通', '巴士', '計程車', 'IC 卡儲值'] },
   ticket: { name: '門票', icon: '🎫', color: '#10B981', subs: ['景點', '樂園', '博物館／美術館', '展覽'] },
@@ -1931,6 +1941,46 @@ const EXP_CATS = {
   other: { name: '其他', icon: '✏️', color: '#A3A3A3', subs: ['網路／eSIM', '藥品', '小費／雜支', '其他'] }
 };
 const PAY_METHODS = ['現金', '信用卡', 'IC 卡', '行動支付'];
+
+// 退稅業者（2026/11 新制：先付含稅價，出境時在機場完成海關確認後退稅）
+// 徽章是自製的顏色＋簡稱，方便辨認，不是各公司官方商標
+const REFUND_COS = {
+  jtax:   { name: 'J-TaxRefund', co: 'J&J Tax Free（JTB×JCB）', abbr: 'J', color: '#1E40AF', how: '網頁辦理', shops: '松本清、Bic Camera、多慶屋、UNIQLO、GU' },
+  jpref:  { name: 'JPrefund', co: 'Smart Detax', abbr: 'SD', color: '#0F766E', how: '網頁辦理', shops: '3COINS、JR 東日本、AEON Mall、BOOKOFF、PARCO' },
+  pievat: { name: 'PIE VAT', co: 'Pie Systems Japan', abbr: 'PIE', color: '#C2410C', how: 'App 辦理', shops: '三井 Outlet、LaLaport、東急 Plaza' },
+  gblue:  { name: 'Global Blue', co: 'Global Blue', abbr: 'GB', color: '#1D4ED8', how: 'App／網頁、百貨退稅櫃台', shops: '高島屋、大丸松坂屋、三越伊勢丹、EDION' },
+  planet: { name: 'Planet', co: 'Global Tax Free-Planet', abbr: 'PL', color: '#7C3AED', how: '依店家說明', shops: '部分購物中心' },
+  ocean:  { name: 'Ocean', co: 'Ocean', abbr: 'OC', color: '#0369A1', how: '依店家說明', shops: '' },
+  other:  { name: '其他', co: '其他業者（自己填）', abbr: '…', color: '#6B7280', how: '依店家說明', shops: '' }
+};
+const REFUND_STATUS = ['未辦理', '已登錄', '機場已確認', '已退款'];
+// 依觀光廳「リファンド方式」旅客說明整理（2026/11/1 起購買適用）
+const REFUND_STEPS = [
+  { icon: '🛍️', title: '購物結帳', big: '出示護照，先付含稅價', items: ['同一家店、同一天買滿 ¥5,000（未稅）才能退稅', '拿好收據，拍照存進記帳（這個 App 可以拍）', '問店員這筆是哪一家退稅公司，記在記帳裡'] },
+  { icon: '📱', title: '登錄退款方式', big: '照退稅公司的網頁／App 登錄', items: ['依收據上的退稅公司（J-TaxRefund、JPrefund、PIE VAT、Global Blue…）登錄信用卡或帳戶', '各公司的期限和手續費不同，看收據或店內說明', '有填 Visit Japan Web 的話，機場可以用網路辦理，比較快'] },
+  { icon: '🧳', title: '出發去機場', big: '提早到，退稅商品先別託運', items: ['購買日起 90 天內出境才算數', '退稅商品要「隨身帶著」：託運行李之後就不能辦了', '食品、藥妝等消耗品如果在日本用掉，就不能退稅', '同一張收據的東西少一件，整張收據都不能退'] },
+  { icon: '🏧', title: '機場海關確認', big: '出境大廳的免稅機台，刷護照', items: ['位置：國際線出發大廳，在航空公司櫃台託運行李之前', '🟢 綠色：完成，可以去託運行李', '🔴 紅色：拿著商品到旁邊的海關檢查區給海關看', '一定要在辦理登機手續前完成'] },
+  { icon: '💴', title: '收到退款', big: '海關確認後，才會退到你登錄的方式', items: ['由店家或退稅公司退款，時間依各公司而定', '回到 App 把那筆的進度改成「已退款」', '一直沒收到：聯絡收據上的退稅公司'] }
+];
+function openRefundGuide(back = '') {
+  openSheet(`${sheetHead('🧾 怎麼退稅（2026 新制）', back)}
+    <p class="text-xs text-gray-500 -mt-2 mb-4">2026/11/1 起：先付含稅價 → 出境時在機場確認 → 退款</p>
+    <div class="space-y-3">
+      ${REFUND_STEPS.map((st, i) => `
+        <div class="rounded-3xl border-2 border-pink-100 overflow-hidden">
+          <div class="bg-pink-50 px-4 py-3 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full bg-pink-600 text-white font-extrabold flex items-center justify-center shrink-0">${i + 1}</span>
+            <span class="min-w-0"><span class="block text-xs font-bold text-pink-700">${st.icon} ${st.title}</span><span class="block text-lg font-extrabold leading-snug">${st.big}</span></span>
+          </div>
+          <ul class="px-4 py-3 space-y-1.5 text-sm leading-relaxed text-gray-700">${st.items.map(t => `<li class="flex gap-2"><span class="text-pink-400 shrink-0">•</span><span>${t}</span></li>`).join('')}</ul>
+        </div>`).join('')}
+    </div>
+    <div class="mt-4 bg-gray-50 rounded-2xl p-3 text-[11px] text-gray-500 leading-relaxed">來源：日本觀光廳「消費稅免稅制度（リファンド方式）」旅客說明。退款方式、期限、手續費以收據上的退稅公司公告為準。</div>`);
+}
+const refundBadge = (k, size = 'w-7 h-7 text-[10px]') => { const c = REFUND_COS[k] || REFUND_COS.other; return `<span class="${size} rounded-lg inline-flex items-center justify-center font-extrabold text-white shrink-0 tracking-tight" style="background:${c.color}">${c.abbr}</span>`; };
+const isTaxFree = e => e.taxFree || (e.cat === 'souvenir' && e.sub?.startsWith('免稅'));
+// 粗估可退稅額（10%；食品類 8%），未扣各公司手續費
+const refundEst = e => Math.floor((+e.amount || 0) * (e.cat === 'food' || e.sub === '零食' ? 8 / 108 : 10 / 110));
 
 function expensesFiltered() {
   const all = Object.entries(state.expenses || {});
@@ -1972,8 +2022,31 @@ function renderExpenses() {
     <div class="h-2 bg-gray-100 rounded-full mt-1.5 overflow-hidden"><div class="h-full rounded-full ${allTotal > budget ? 'bg-red-500' : 'bg-jrGreen'}" style="width:${Math.min(100, allTotal / budget * 100)}%"></div></div>` : `<button onclick="openSettingsSheet()" class="text-xs font-bold text-[#1A73E8]">＋ 設定旅費預算</button>`);
 
   // 免稅提醒
-  const taxFree = Object.values(state.expenses || {}).filter(e => e.cat === 'souvenir' && e.sub?.startsWith('免稅'));
-  setHTML($('expTaxFree'), taxFree.length ? `<div class="bg-pink-50 text-pink-900 rounded-xl px-3 py-2 text-xs font-bold">🧾 免稅品 ${taxFree.length} 筆（${fmtYen(taxFree.reduce((a, e) => a + (+e.amount || 0), 0))}），收據和護照記錄要保存好，出境時可能被查驗</div>` : '');
+  const taxFree = Object.entries(state.expenses || {}).filter(([, e]) => isTaxFree(e));
+  const byCo = {};
+  taxFree.forEach(([id, e]) => (byCo[e.refundCo || 'none'] ||= []).push([id, e]));
+  const pending = taxFree.filter(([, e]) => (e.refundStatus || '未辦理') !== '已退款').length;
+  setHTML($('expTaxFree'), taxFree.length ? `
+    <details class="bg-pink-50 rounded-2xl" ${state.detailsOpen.taxfree ? 'open' : ''} ontoggle="state.detailsOpen.taxfree=this.open">
+      <summary class="flex items-center justify-between px-4 py-3 cursor-pointer list-none">
+        <span><span class="flex items-center gap-2"><span class="text-sm font-extrabold text-pink-900">🧾 退稅追蹤</span><button onclick="event.preventDefault(); event.stopPropagation(); openRefundGuide()" class="text-[11px] font-bold bg-white text-pink-700 rounded-full px-2 py-0.5 border border-pink-200">退稅流程 ⓘ ›</button></span><span class="block text-[11px] text-pink-800">${taxFree.length} 筆・預估可退約 ${fmtYen(taxFree.reduce((a, [, e]) => a + refundEst(e), 0))}・${pending} 筆還沒退款</span></span>
+        <span class="text-pink-300">▾</span>
+      </summary>
+      <div class="px-3 pb-3 space-y-2">
+        ${Object.entries(byCo).map(([k, items]) => { const c = REFUND_COS[k]; return `
+          <div class="bg-white rounded-xl p-2.5">
+            <div class="flex items-center gap-2">${c ? refundBadge(k) : '<span class="w-7 h-7 rounded-lg bg-gray-200 inline-flex items-center justify-center text-xs">?</span>'}
+              <span class="flex-1 text-sm font-bold">${c ? (k === 'other' ? '其他業者' : c.name) : '還沒填退稅公司'}</span>
+              <span class="text-xs font-bold text-gray-500">${fmtYen(items.reduce((a, [, e]) => a + (+e.amount || 0), 0))}</span></div>
+            <div class="mt-1.5 divide-y divide-gray-50">${items.map(([id, e]) => `
+              <button onclick="openExpenseForm('${id}')" class="w-full flex items-center justify-between gap-2 py-1.5 text-left text-xs">
+                <span class="min-w-0 truncate">${esc(e.store || e.note || e.sub || '')}${k === 'other' && e.refundCoOther ? `（${esc(e.refundCoOther)}）` : ''}</span>
+                <span class="shrink-0 px-2 py-0.5 rounded-full font-bold ${(e.refundStatus || '未辦理') === '已退款' ? 'bg-green-50 text-green-700' : 'bg-pink-50 text-pink-700'}">${esc(e.refundStatus || '未辦理')}</span>
+              </button>`).join('')}</div>
+          </div>`; }).join('')}
+        <p class="text-[11px] text-pink-900 leading-relaxed px-1">出境時記得：購買後 90 天內離境、在機場完成海關確認，退稅才會成立。各公司要另外登錄退款方式，期限依各公司公告。</p>
+      </div>
+    </details>` : `<button onclick="openRefundGuide()" class="w-full flex items-center justify-between bg-pink-50 rounded-2xl px-4 py-3 text-left"><span class="text-sm font-bold text-pink-900">🧾 日本怎麼退稅？（2026 新制）</span><span class="text-pink-400">›</span></button>`);
 
   // 明細
   const groups = {};
@@ -1988,6 +2061,7 @@ function renderExpenses() {
           return `<button onclick="openExpenseForm('${id}')" class="w-full flex items-center gap-3 px-3.5 py-3 text-left">
             <span class="w-9 h-9 rounded-full flex items-center justify-center text-base shrink-0" style="background:${c.color}22">${c.icon}</span>
             <span class="flex-1 min-w-0"><span class="block text-sm font-bold truncate">${esc(title)}</span><span class="block text-[11px] text-gray-400">${esc(e.time || '')}・${esc(e.sub || c.name)}${e.pay ? `・${esc(e.pay)}` : ''}${e.photo ? '・📷' : ''}</span></span>
+            ${isTaxFree(e) && e.refundCo ? refundBadge(e.refundCo, 'w-6 h-6 text-[9px]') : ''}
             <span class="text-sm font-extrabold shrink-0">${fmtYen(e.amount)}</span>
           </button>`;
         }).join('')}
@@ -2065,7 +2139,27 @@ function renderExpenseForm() {
     ${field('靠近哪個出口／地標', input('lockerNear', '例：南口、7-11 旁'))}
     <label class="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5 text-sm"><span>行李已取回</span><input type="checkbox" ${d.retrieved ? 'checked' : ''} onchange="expSet('retrieved', this.checked)" class="w-5 h-5"></label>
     <p class="text-[11px] text-gray-500">💡 建議拍一張置物櫃和周圍的照片，回來時比較好找。</p>`
-    : d.cat === 'souvenir' && d.sub.startsWith('免稅') ? `<div class="bg-pink-50 text-pink-900 rounded-xl px-3 py-2 text-xs">🧾 免稅品：收據要保留，建議拍照存起來。</div>` : '';
+    : '';
+  const canTaxFree = d.cat === 'shopping' || d.cat === 'souvenir';
+  if (d.cat === 'souvenir') d.taxFree = d.sub.startsWith('免稅');
+  const tf = canTaxFree && d.taxFree;
+  const co = REFUND_COS[d.refundCo];
+  const taxBlock = !canTaxFree ? '' : `
+    ${d.cat === 'shopping' ? `<label class="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5 text-sm"><span>這筆有辦免稅</span><input type="checkbox" ${d.taxFree ? 'checked' : ''} onchange="expSet('taxFree', this.checked, true)" class="w-5 h-5"></label>` : ''}
+    ${tf ? `<div class="bg-pink-50/60 rounded-2xl p-3 space-y-3">
+      <div class="flex items-center justify-between"><span class="text-xs font-bold text-pink-900">🧾 退稅公司（看收據或店內標示）</span><button onclick="openRefundGuide('renderExpenseForm()')" class="text-[11px] font-bold bg-white text-pink-700 rounded-full px-2 py-0.5 border border-pink-200">退稅流程 ⓘ ›</button></div>
+      <div class="grid grid-cols-2 gap-1.5">
+        ${Object.entries(REFUND_COS).map(([k, c]) => `<button onclick="expSet('refundCo','${k}', true)" class="flex items-center gap-2 rounded-xl px-2 py-2 text-left border-2 ${d.refundCo === k ? 'bg-white' : 'bg-white/60 border-transparent'}" style="${d.refundCo === k ? `border-color:${c.color}` : ''}">${refundBadge(k)}<span class="min-w-0"><span class="block text-xs font-bold truncate">${c.name}</span><span class="block text-[10px] text-gray-400 truncate">${c.how}</span></span></button>`).join('')}
+      </div>
+      ${d.refundCo === 'other' ? `<input value="${esc(d.refundCoOther || '')}" oninput="expSet('refundCoOther', this.value)" placeholder="退稅公司名稱" class="w-full bg-white rounded-xl px-3 py-2.5 text-sm border border-pink-100">` : ''}
+      ${co && co.shops ? `<div class="text-[11px] text-gray-500">常見合作店：${co.shops}</div>` : ''}
+      <input value="${esc(d.store || '')}" oninput="expSet('store', this.value)" placeholder="店名（例：松本清 池袋東口店）" class="w-full bg-white rounded-xl px-3 py-2.5 text-sm border border-pink-100">
+      <div>
+        <div class="text-[11px] font-bold text-gray-500 mb-1">退稅進度</div>
+        <div class="flex flex-wrap gap-1.5">${REFUND_STATUS.map(st => `<button onclick="expSet('refundStatus','${st}', true)" class="px-3 py-1.5 rounded-full text-xs font-bold ${(d.refundStatus || '未辦理') === st ? 'bg-pink-600 text-white' : 'bg-white text-gray-600'}">${st}</button>`).join('')}</div>
+      </div>
+      <div class="text-[11px] text-pink-900 leading-relaxed">新制：結帳先付含稅價，購買後 90 天內出境時，在機場完成海關確認才會退稅。收據要拍照保存；預估可退約 ${fmtYen(refundEst(d))}（未扣手續費）。</div>
+    </div>` : ''}`;
 
   const photoPreview = d.photoData || (d.photo && !d.removePhoto ? state.photoCache[d.photo] : null);
   openSheet(`${sheetHead(d.id ? '編輯記帳' : '記一筆')}
@@ -2082,6 +2176,7 @@ function renderExpenseForm() {
         <span id="expTwd" class="text-xs text-gray-400 shrink-0">≈ ${fmtTwd(+d.amount)}</span>
       </div>
       ${extra}
+      ${taxBlock}
       ${field('買了什麼／備註', input('note', '例：一蘭拉麵、Tokyo Banana ×3'))}
       <div class="grid grid-cols-2 gap-2">${field('日期', input('date', '', 'date'))}${field('時間', input('time', '', 'time'))}</div>
       ${field('付款方式', `<div class="flex flex-wrap gap-1.5">${PAY_METHODS.map(p => `<button onclick="expSet('pay','${p}', true)" class="px-3 py-1.5 rounded-full text-xs font-bold ${d.pay === p ? 'bg-inkDark text-white' : 'bg-gray-100 text-gray-600'}">${p}</button>`).join('')}</div>`)}
@@ -2136,9 +2231,11 @@ async function saveExpense() {
       state.photoCache[photo] = d.photoData;
     }
     if ((d.removePhoto || d.photoData) && d.photo && d.photo !== photo) await remove(ref(db, `${base}/photos/${d.photo}`)).catch(() => {});
-    const keep = ['cat', 'sub', 'date', 'time', 'pay', 'note', 'from', 'to', 'onItin', 'station', 'lockerNo', 'lockerNear', 'retrieved'];
+    const keep = ['cat', 'sub', 'date', 'time', 'pay', 'note', 'from', 'to', 'onItin', 'station', 'lockerNo', 'lockerNear', 'retrieved', 'store', 'refundCoOther', 'refundStatus'];
     const rec = { amount, photo, updatedAt: serverTimestamp() };
-    keep.forEach(k => { if (d[k] !== undefined && d[k] !== '') rec[k] = d[k]; });
+    const tfOn = (d.cat === 'shopping' || d.cat === 'souvenir') && (d.taxFree || (d.cat === 'souvenir' && d.sub?.startsWith('免稅')));
+    keep.forEach(k => { if (d[k] !== undefined && d[k] !== '' && (tfOn || !['store', 'refundCoOther', 'refundStatus'].includes(k))) rec[k] = d[k]; });
+    if (tfOn) { rec.taxFree = true; if (d.refundCo) rec.refundCo = d.refundCo; rec.refundStatus = d.refundStatus || '未辦理'; }
     if (!d.id) rec.createdAt = serverTimestamp();
     const id = d.id || `e${Date.now().toString(36)}`;
     await set(ref(db, `${base}/expenses/${id}`), rec);
@@ -2175,9 +2272,10 @@ async function aiEstimateFare() {
 }
 
 function exportCsv() {
-  const rows = [['日期', '時間', '分類', '細項', '金額(JPY)', '約台幣', '付款', '內容', '上車', '下車', '車站', '櫃號', '地標']];
+  const rows = [['日期', '時間', '分類', '細項', '金額(JPY)', '約台幣', '付款', '內容', '上車', '下車', '車站', '櫃號', '地標', '免稅', '退稅公司', '店名', '退稅進度', '預估可退']];
   Object.values(state.expenses || {}).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).forEach(e => rows.push([
-    e.date, e.time, EXP_CATS[e.cat]?.name || e.cat, e.sub, e.amount, Math.round(e.amount * state.rate), e.pay, e.note, e.from, e.to, e.station, e.lockerNo, e.lockerNear
+    e.date, e.time, EXP_CATS[e.cat]?.name || e.cat, e.sub, e.amount, Math.round(e.amount * state.rate), e.pay, e.note, e.from, e.to, e.station, e.lockerNo, e.lockerNear,
+    isTaxFree(e) ? '是' : '', isTaxFree(e) ? (e.refundCo === 'other' ? e.refundCoOther : REFUND_COS[e.refundCo]?.name) : '', e.store, isTaxFree(e) ? (e.refundStatus || '未辦理') : '', isTaxFree(e) ? refundEst(e) : ''
   ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`)));
   const blob = new Blob(['\ufeff' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
@@ -2245,6 +2343,81 @@ async function toggleTodo(id) { await update(ref(db, `userdata/${state.user.uid}
 async function deleteTodo(id) { await remove(ref(db, `userdata/${state.user.uid}/todos/${id}`)); }
 
 // ---------------- 主畫面 ----------------
+// ---------------- 我要回家（回太陽城王子大飯店） ----------------
+const HOTEL = { name: '池袋太陽城王子大飯店', jp: 'サンシャインシティプリンスホテル', lat: 35.7289, lng: 139.7198, gmaps: 'Sunshine City Prince Hotel Tokyo' };
+// 主要車站 → 池袋的直達或少轉乘路線（車資為 IC 卡粗估）
+const HOME_ROUTES = [
+  { st: '池袋', lat: 35.7295, lng: 139.7109, fare: 0, steps: [W(8, '東口 35 號出口 → Sunshine 60 通 → 飯店')] },
+  { st: '新宿', lat: 35.6896, lng: 139.7006, fare: 210, steps: [R('yamanote', '新宿', '池袋', '外回り・往池袋', 9, '4 站'), W(8, '東口 → 飯店')] },
+  { st: '澀谷', lat: 35.6580, lng: 139.7016, fare: 260, steps: [R('yamanote', '澀谷', '池袋', '外回り・往新宿／池袋', 16, '7 站'), W(8, '東口 → 飯店')] },
+  { st: '原宿', lat: 35.6702, lng: 139.7027, fare: 260, steps: [R('yamanote', '原宿', '池袋', '外回り・往新宿／池袋', 14, '6 站'), W(8, '東口 → 飯店')] },
+  { st: '上野', lat: 35.7141, lng: 139.7774, fare: 260, steps: [R('yamanote', '上野', '池袋', '内回り・往池袋', 17, '8 站'), W(8, '東口 → 飯店')] },
+  { st: '日暮里', lat: 35.7278, lng: 139.7710, fare: 220, steps: [R('yamanote', '日暮里', '池袋', '内回り・往池袋', 12, '6 站'), W(8, '東口 → 飯店')] },
+  { st: '駒込', lat: 35.7365, lng: 139.7470, fare: 210, steps: [R('yamanote', '駒込', '池袋', '内回り・往池袋', 7, '3 站'), W(8, '東口 → 飯店')] },
+  { st: '秋葉原', lat: 35.6984, lng: 139.7731, fare: 260, steps: [R('yamanote', '秋葉原', '池袋', '内回り・往上野／池袋', 22, '10 站'), W(8, '東口 → 飯店')] },
+  { st: '東京', lat: 35.6812, lng: 139.7671, fare: 210, steps: [R('marunouchi', '東京', '池袋', '往池袋（終點）', 20, '10 站'), W(8, '東口 → 飯店')] },
+  { st: '銀座', lat: 35.6717, lng: 139.7650, fare: 210, steps: [R('marunouchi', '銀座', '池袋', '往池袋（終點）', 23, '13 站'), W(8, '東口 → 飯店')] },
+  { st: '淺草', lat: 35.7119, lng: 139.7983, fare: 440, steps: DAY_RETURN.day1.steps },
+  { st: '吉祥寺', lat: 35.7031, lng: 139.5798, fare: 350, steps: DAY_RETURN.day2.steps },
+  { st: '三軒茶屋', lat: 35.6436, lng: 139.6713, fare: 410, steps: [R('dento', '三軒茶屋', '澀谷', '往澀谷', 5, '2 站'), W(4, '轉乘 JR'), R('yamanote', '澀谷', '池袋', '外回り・往新宿／池袋', 16, '7 站'), W(8, '東口 → 飯店')] },
+  { st: '京王多摩中心', lat: 35.6249, lng: 139.4239, fare: 570, steps: [R('keio', '京王多摩中心', '新宿', '往新宿', 30, '準特急／急行'), W(5, '轉乘 JR'), R('yamanote', '新宿', '池袋', '外回り・往池袋', 9, '4 站'), W(8, '東口 → 飯店')] }
+];
+
+function goHome() {
+  const me = state.myLoc;
+  const toHotel = haversine(me.lat, me.lng, HOTEL.lat, HOTEL.lng);
+  const now = tokyoTime();
+  const late = now >= '23:30' || now < '05:00';
+  const gmTransit = `https://www.google.com/maps/dir/?api=1&origin=${me.lat},${me.lng}&destination=${encodeURIComponent(HOTEL.gmaps)}&travelmode=transit`;
+  const gmWalk = `https://www.google.com/maps/dir/?api=1&origin=${me.lat},${me.lng}&destination=${encodeURIComponent(HOTEL.gmaps)}&travelmode=walking`;
+  let plan;
+  if (toHotel < 1200) {
+    plan = `<div class="bg-green-50 rounded-2xl p-4"><div class="text-lg font-extrabold">🚶 走路就到了</div><div class="text-sm text-gray-600 mt-1">直線約 ${fmtDist(toHotel)}，步行約 ${Math.max(3, Math.round(toHotel / 70))} 分</div>
+      <a href="${gmWalk}" target="_blank" rel="noopener" class="block mt-3 bg-green-600 text-white text-center text-sm font-bold py-3 rounded-xl">🗺️ 步行導航</a></div>`;
+  } else {
+    const near = HOME_ROUTES.map(r => ({ ...r, d: haversine(me.lat, me.lng, r.lat, r.lng) })).sort((a, b) => a.d - b.d)[0];
+    if (near && near.d < 2000) {
+      const walkMin = Math.max(2, Math.round(near.d / 70));
+      const tr = { fare: near.fare, steps: [...(near.d > 150 ? [W(walkMin, `走到${near.st}站`)] : []), ...near.steps] };
+      plan = `
+        <div class="flex items-end justify-between mb-3">
+          <div><div class="text-xs font-bold text-gray-500">經${near.st}站回飯店</div><div><span class="text-2xl font-extrabold">${transitMin(tr)}</span><span class="text-sm font-bold"> 分</span></div></div>
+          <div class="text-right"><div class="text-lg font-extrabold">${tr.fare ? `約 ${fmtYen(tr.fare)}` : '免費'}</div><div class="text-[10px] text-gray-400">IC 卡估算</div></div>
+        </div>
+        <div class="bg-gray-50 rounded-2xl p-4">${stepsHtml(tr)}</div>`;
+    } else {
+      plan = `<div class="bg-gray-50 rounded-2xl p-4 text-sm text-gray-600">附近沒有預先存好的路線，請用下面的 Google Maps 或問 AI。<div class="text-xs text-gray-400 mt-1">目前位置：${esc(me.label)}</div></div>`;
+    }
+  }
+  openSheet(`${sheetHead('🏠 我要回家')}
+    <div class="-mt-2 mb-4 text-xs text-gray-500">${esc(me.label)} → <b class="text-gray-800">${HOTEL.name}</b>${state.locMode !== 'gps' ? '<br><span class="text-amber-600">⚠️ 目前是模擬位置；要算真實路線，請先點上方位置切換成 GPS</span>' : ''}</div>
+    ${late ? `<div class="bg-amber-50 text-amber-900 rounded-2xl px-4 py-3 text-sm font-bold mb-3">🌙 已經很晚了，末班車可能開走了，建議直接搭計程車</div>` : ''}
+    ${plan}
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <a href="${gmTransit}" target="_blank" rel="noopener" class="bg-[#1A73E8] text-white text-center text-sm font-bold py-3 rounded-xl leading-tight">🗺️ Google Maps<br><span class="text-[11px] font-normal">即時班次</span></a>
+      <button onclick="showTaxiCard()" class="bg-amber-400 text-inkDark text-sm font-bold py-3 rounded-xl leading-tight">🚕 計程車字卡<br><span class="text-[11px] font-normal">給司機看</span></button>
+    </div>
+    <button onclick="askAiGoHome()" class="w-full mt-2 bg-gray-100 text-sm font-bold py-3 rounded-xl">🤖 問 AI 怎麼回去</button>`);
+}
+
+function askAiGoHome() {
+  closeSheet();
+  switchTab('ai');
+  setAiMode('route');
+  $('aiInput').value = `我現在在「${state.myLoc.label}」，要回池袋太陽城王子大飯店，最快、最不容易走錯怎麼回去？`;
+  askGuide();
+}
+
+function showTaxiCard() {
+  const hotel = HOTEL.jp;
+  state.activeJpCard = { jp: `${HOTEL.jp}までお願いします。池袋のサンシャインシティです。` };
+  $('jpFullZh').textContent = '🚕 請載我到這間飯店（池袋太陽城）';
+  $('jpFullText').innerHTML = `<div class="leading-snug">${esc(hotel)}<br>までお願いします</div><div class="text-lg font-bold text-gray-300 mt-4">（池袋・サンシャインシティ）</div>${state.profile?.hotel && state.profile.hotel !== HOTEL.jp ? `<div class="text-base text-gray-300 mt-3">${esc(state.profile.hotel)}</div>` : ''}`;
+  $('jpFullRomaji').textContent = 'Sanshain Shiti Purinsu Hoteru made onegai shimasu';
+  closeSheet();
+  $('jpFullscreenModal').classList.remove('hidden');
+}
+
 function renderHome() {
   if (!$('tab-home') || !state.entered) return;
   const today = tokyoDate();
@@ -2562,7 +2735,7 @@ function shopToExpense(id) {
   const subMap = { '藥妝': '藥妝', '服飾': '服飾', '動漫周邊': '動漫周邊', '電器': '電器' };
   openExpenseForm(null, {
     cat: catMap[s.cat] || 'shopping', sub: subMap[s.cat] || '',
-    amount: (+s.price || 0) * (+s.qty || 1) || '', note: `${s.name}${(+s.qty || 1) > 1 ? ` ×${s.qty}` : ''}${s.where ? `（${s.where}）` : ''}`
+    taxFree: false, amount: (+s.price || 0) * (+s.qty || 1) || '', note: `${s.name}${(+s.qty || 1) > 1 ? ` ×${s.qty}` : ''}${s.where ? `（${s.where}）` : ''}`
   });
 }
 
@@ -2984,7 +3157,8 @@ Object.assign(window, {
   openSettingsSheet, saveSettings, addTodo, addSuggestedTodos, toggleTodo, deleteTodo, renderExpenseForm, $, fmtTwd,
   state, copyText, setAiMode, clearAiPhoto, askGuide, aiToShopping, renderShopping, openShoppingForm, renderShoppingForm, draftPhoto,
   saveShopping, deleteShopping, toggleBought, shopToExpense, renderWeather, renderWardrobe, toggleWear, confirmWear, washCloth, washAll,
-  openClothForm, renderClothForm, saveCloth, deleteCloth, openEmergencyCard, showMyEmergencyCard, openProfileForm, saveProfile
+  openClothForm, renderClothForm, saveCloth, deleteCloth, openEmergencyCard, showMyEmergencyCard, openProfileForm, saveProfile,
+  openRefundGuide, goHome, showTaxiCard, askAiGoHome
 });
 
 setInterval(() => { if (state.entered) { renderHeaderLoc(); if (state.currentTab === 'radar') renderRadar(); if (state.currentTab === 'home') renderHome(); } }, 30000);
