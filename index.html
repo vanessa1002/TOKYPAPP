@@ -117,8 +117,8 @@
         <div id="homeWeather"></div>
         <div class="grid grid-cols-4 gap-2">
           <button onclick="openExpenseForm()" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">💴</span><span class="text-[11px] font-bold">記一筆</span></button>
-          <button onclick="switchTab('ai'); setTimeout(()=>document.getElementById('signPhotoInput').click(), 200)" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">📷</span><span class="text-[11px] font-bold">拍照問 AI</span></button>
-          <button onclick="switchTab('ai'); setTimeout(()=>document.getElementById('jpCardSection').scrollIntoView({behavior:'smooth'}), 100)" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">🗣️</span><span class="text-[11px] font-bold">日文字卡</span></button>
+          <button onclick="state.aiSeg='chat'; switchTab('ai'); setTimeout(()=>document.getElementById('signPhotoInput').click(), 200)" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">📷</span><span class="text-[11px] font-bold">拍照問 AI</span></button>
+          <button onclick="state.aiSeg='cards'; switchTab('ai')" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">🗣️</span><span class="text-[11px] font-bold">日文字卡</span></button>
           <button onclick="switchTab('radar')" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">📡</span><span class="text-[11px] font-bold">找旅伴</span></button>
         </div>
         <button onclick="goHome()" class="w-full flex items-center gap-3 bg-[#1A73E8] text-white rounded-2xl px-4 py-3.5 text-left active:scale-[0.99] transition">
@@ -206,19 +206,35 @@
           <h2 class="text-xl font-extrabold">AI 日本導遊</h2>
           <span id="aiEngineBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100">--</span>
         </div>
-        <div id="aiModes" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
-        <div class="bg-white rounded-3xl p-3 border border-gray-100 space-y-2">
-          <div id="aiPhotoPreview"></div>
-          <div class="flex items-end gap-2">
-            <label class="shrink-0 w-11 h-11 rounded-2xl bg-gray-100 flex items-center justify-center text-xl cursor-pointer" aria-label="拍照">
-              <input type="file" id="signPhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handleSignPhoto(event)" />📷
-            </label>
-            <textarea id="aiInput" rows="2" placeholder="" class="flex-1 bg-gray-50 rounded-2xl px-3 py-2.5 text-sm outline-none border border-gray-100 focus:border-gray-400 resize-none"></textarea>
-            <button onclick="askGuide()" class="shrink-0 w-11 h-11 rounded-2xl bg-inkDark text-white text-lg font-bold" aria-label="送出">↑</button>
+        <div class="grid grid-cols-2 bg-gray-100 rounded-2xl p-1" role="tablist">
+          <button id="aiSegChat" onclick="setAiSeg('chat')" role="tab">💬 問 AI</button>
+          <button id="aiSegCards" onclick="setAiSeg('cards')" role="tab">🗣️ 日文字卡</button>
+        </div>
+
+        <!-- 問 AI：固定高度的聊天視窗，內容在裡面捲動 -->
+        <div id="aiChatPane" class="bg-white rounded-3xl border border-gray-100 flex flex-col overflow-hidden" style="height:66vh;height:66dvh;min-height:420px">
+          <div class="flex items-center gap-2 px-3 py-2 border-b border-gray-100 shrink-0">
+            <button onclick="openChatHistory()" class="w-9 h-9 rounded-xl bg-gray-50 text-base shrink-0" aria-label="對話紀錄">☰</button>
+            <div id="aiChatTitle" class="flex-1 min-w-0 text-sm font-extrabold truncate">新對話</div>
+            <button onclick="newChat()" class="px-3 h-9 rounded-xl bg-gray-50 text-xs font-bold shrink-0">＋ 新對話</button>
+          </div>
+          <div id="aiChat" class="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-3"></div>
+          <div class="border-t border-gray-100 p-2.5 space-y-2 relative shrink-0">
+            <div id="aiModeMenu" class="hidden absolute left-2 right-2 bottom-full mb-2 bg-white rounded-2xl shadow-xl border border-gray-100 p-1.5 z-20"></div>
+            <div id="aiPhotoPreview"></div>
+            <div class="flex items-end gap-1.5">
+              <label class="shrink-0 w-10 h-10 rounded-2xl bg-gray-100 flex items-center justify-center text-lg cursor-pointer" aria-label="拍照或選照片">
+                <input type="file" id="signPhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handleSignPhoto(event)" />📷
+              </label>
+              <button id="aiModePill" onclick="toggleModeMenu(event)" class="shrink-0 h-10 px-2 rounded-2xl bg-gray-100 text-lg"></button>
+              <textarea id="aiInput" rows="1" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();askGuide()}" class="flex-1 min-w-0 bg-gray-50 rounded-2xl px-3 py-2.5 text-sm outline-none border border-gray-100 focus:border-gray-400 resize-none max-h-28"></textarea>
+              <button onclick="askGuide()" class="shrink-0 w-10 h-10 rounded-2xl bg-inkDark text-white text-lg font-bold" aria-label="送出">↑</button>
+            </div>
           </div>
         </div>
-        <div id="aiChat" class="space-y-3"></div>
-        <div class="bg-white rounded-3xl p-4 border border-gray-100 space-y-3">
+
+        <!-- 日文字卡 -->
+        <div id="aiCardsPane" class="hidden bg-white rounded-3xl p-4 border border-gray-100 space-y-3">
           <div class="flex items-center justify-between">
             <h3 id="jpCardSection" class="text-base font-extrabold">🗣️ 日文溝通大字卡</h3>
             <span class="text-[11px] font-bold text-gray-500">點字卡全螢幕</span>
@@ -229,7 +245,6 @@
           </div>
           <div id="jpCardContainer" class="space-y-2 pt-1"></div>
         </div>
-      
       </section>
 
       <!-- ===== 子頁：購物清單 ===== -->
@@ -600,7 +615,7 @@ const state = {
   locMode: localStorage.getItem('tg_locmode') || 'sim',
   sharing: localStorage.getItem('tg_sharing') !== 'off',
   selectedDay: null, expenses: {}, todos: {}, settings: {}, rate: 0.21, rateLive: false, photoCache: {}, expFilter: 'all', expDraft: null,
-  aiMode: 'scene', aiChat: [], aiPhoto: null, shopping: {}, wardrobe: {}, outfitLog: {}, profile: {}, wxCache: {}, wearSel: {}, wearMode: false,
+  aiMode: 'scene', aiSeg: 'chat', chats: {}, chatId: null, aiPending: null, aiBusy: false, modeMenu: false, aiPhoto: null, shopping: {}, wardrobe: {}, outfitLog: {}, profile: {}, wxCache: {}, wearSel: {}, wearMode: false,
   jpCards: [...PRESET_JP_CARDS], activeJpCard: PRESET_JP_CARDS[0], pendingCustomDest: '',
   logs: [], workerStatus: null, lastFix: null, gpsError: null, aiUsage: '',
   unsubs: [], joining: false, currentTab: 'home'
@@ -771,6 +786,7 @@ function enterApp() {
   sub(`userdata/${uid}/shopping`, v => { state.shopping = v || {}; if (state.currentTab === 'shopping') renderShopping(); });
   sub(`userdata/${uid}/wardrobe`, v => { state.wardrobe = v || {}; if (state.currentTab === 'wardrobe') renderWardrobe(); });
   sub(`userdata/${uid}/outfitLog`, v => { state.outfitLog = v || {}; if (state.currentTab === 'wardrobe') renderWardrobe(); });
+  sub(`userdata/${uid}/chats`, v => { state.chats = v || {}; if (state.chatId && !state.chats[state.chatId] && !state.aiPending) state.chatId = null; if (state.currentTab === 'ai' && !state.aiBusy) renderAiTab(); });
   sub(`userdata/${uid}/profile`, v => { state.profile = v || {}; if (state.currentTab === 'emergency') renderEmergency(); });
   loadRate(); loadTodayWeather();
   renderItinerary(); renderHome(); renderMore(); renderExpenses(); renderAiGuide();
@@ -2402,10 +2418,7 @@ function goHome() {
 
 function askAiGoHome() {
   closeSheet();
-  switchTab('ai');
-  setAiMode('route');
-  $('aiInput').value = `我現在在「${state.myLoc.label}」，要回池袋太陽城王子大飯店，最快、最不容易走錯怎麼回去？`;
-  askGuide();
+  askInNewChat('route', `我現在在「${state.myLoc.label}」，要回池袋太陽城王子大飯店，最快、最不容易走錯怎麼回去？`);
 }
 
 function showTaxiCard() {
@@ -2514,101 +2527,211 @@ const AI_MODES = {
     sys: '你是在日本陪同台灣旅客的親切導遊。用繁體中文簡潔回答，條列重點，不要長篇大論。' }
 };
 
-function renderAiGuide() {
+const AI_DESC = { menu: '拍菜單，翻成中文並推薦', scene: '拍看板、街景，說明是什麼', shop: '拍商品，問哪裡買、多少錢', route: '問怎麼搭車最不會走錯', chat: '禮儀、推薦、翻譯都能問' };
+
+// ---------- 對話（存在自己的雲端：userdata/<uid>/chats） ----------
+const curChat = () => (state.chatId ? state.chats?.[state.chatId] : null);
+const chatMsgs = () => { const m = curChat()?.messages; return Array.isArray(m) ? m : m ? Object.values(m) : []; };
+
+function setAiSeg(seg) {
+  state.aiSeg = seg;
+  renderAiTab();
+}
+
+function renderAiGuide() { renderAiTab(); }
+
+function renderAiTab() {
+  const seg = state.aiSeg || 'chat';
+  $('aiChatPane').classList.toggle('hidden', seg !== 'chat');
+  $('aiCardsPane').classList.toggle('hidden', seg !== 'cards');
+  [['aiSegChat', 'chat'], ['aiSegCards', 'cards']].forEach(([id, k]) => {
+    $(id).className = `py-2 rounded-xl text-sm font-bold transition ${seg === k ? 'bg-white shadow-sm text-inkDark' : 'text-gray-500'}`;
+  });
+  if (seg !== 'chat') return;
   const mode = AI_MODES[state.aiMode] || AI_MODES.scene;
-  setHTML($('aiModes'), Object.entries(AI_MODES).map(([k, m]) => `
-    <button onclick="setAiMode('${k}')" class="shrink-0 px-3.5 py-2 rounded-full text-xs font-bold ${state.aiMode === k ? 'bg-inkDark text-white' : 'bg-white border border-gray-200 text-gray-600'}">${m.icon} ${m.name}</button>`).join(''));
-  $('aiInput').placeholder = mode.ph;
+  $('aiChatTitle').textContent = curChat()?.title || '新對話';
+  $('aiModePill').innerHTML = `${mode.icon}<span class="text-[10px] text-gray-400 ml-0.5">▾</span>`;
+  $('aiModePill').setAttribute('aria-label', `模式：${mode.name}（點一下切換）`);
+  $('aiInput').placeholder = `${mode.name}｜${mode.ph}`;
+  $('aiModeMenu').classList.toggle('hidden', !state.modeMenu);
+  $('aiModeMenu').innerHTML = Object.entries(AI_MODES).map(([k, m]) => `
+    <button onclick="setAiMode('${k}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left ${state.aiMode === k ? 'bg-gray-100' : ''}">
+      <span class="text-xl">${m.icon}</span><span class="flex-1"><span class="block text-sm font-bold">${m.name}</span><span class="block text-[11px] text-gray-400">${AI_DESC[k]}</span></span>${state.aiMode === k ? '<span class="text-[#1A73E8] font-bold">✓</span>' : ''}
+    </button>`).join('');
   $('aiPhotoPreview').innerHTML = state.aiPhoto
-    ? `<div class="relative inline-block"><img src="${state.aiPhoto}" alt="要問的照片" class="h-24 rounded-xl"><button onclick="clearAiPhoto()" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-inkDark text-white text-xs" aria-label="移除照片">✕</button></div>`
-    : (mode.needPhoto ? `<div class="text-[11px] text-gray-400">先拍照或選照片，再寫下你想問的（可以不寫）</div>` : '');
+    ? `<div class="relative inline-block"><img src="${state.aiPhoto}" alt="要問的照片" class="h-20 rounded-xl"><button onclick="clearAiPhoto()" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-inkDark text-white text-xs" aria-label="移除照片">✕</button></div>`
+    : '';
   renderAiChat();
 }
 
 function renderAiChat() {
   const box = $('aiChat');
-  if (!state.aiChat.length) {
-    box.innerHTML = `<div class="text-center text-xs text-gray-400 py-6 leading-relaxed">拍菜單、看板、街景或商品，<br>或直接打字問你的日本導遊 🙌</div>`;
+  const msgs = chatMsgs();
+  const pend = state.aiPending && state.aiPending.cid === state.chatId ? state.aiPending : null;
+  if (!msgs.length && !pend) {
+    box.innerHTML = `
+      <div class="text-center text-xs text-gray-400 pt-2 pb-3">想問什麼？選一個開始，或直接打字</div>
+      <div class="grid grid-cols-2 gap-2">
+        ${Object.entries(AI_MODES).map(([k, m]) => `
+          <button onclick="startMode('${k}')" class="text-left bg-gray-50 rounded-2xl p-3 active:scale-[0.98] transition ${state.aiMode === k ? 'ring-2 ring-inkDark' : ''}">
+            <div class="text-xl">${m.icon}</div><div class="text-sm font-bold mt-1">${m.name}</div><div class="text-[11px] text-gray-400 leading-snug">${AI_DESC[k]}</div>
+          </button>`).join('')}
+      </div>`;
     return;
   }
-  box.innerHTML = [...state.aiChat].reverse().map((m, ri) => {
-    const i = state.aiChat.length - 1 - ri;
+  const bubble = (m, i) => {
     if (m.role === 'user') return `
       <div class="flex justify-end"><div class="max-w-[85%] bg-inkDark text-white rounded-2xl rounded-br-md px-3.5 py-2.5 text-sm">
         <div class="text-[10px] text-gray-400 mb-0.5">${AI_MODES[m.mode]?.icon || ''} ${AI_MODES[m.mode]?.name || ''}</div>
-        ${m.img ? `<img src="${m.img}" alt="你拍的照片" class="rounded-lg max-h-40 mb-1.5">` : ''}
+        ${m.img ? `<img src="${m.img}" alt="你拍的照片" class="rounded-lg max-h-40 mb-1.5">` : m.photo ? `<img data-pid="${esc(m.photo)}" alt="你拍的照片" class="rounded-lg max-h-40 min-h-[3rem] min-w-[4rem] bg-white/10 mb-1.5">` : ''}
         <div class="whitespace-pre-line">${esc(m.text || '（請看照片）')}</div></div></div>`;
     return `
-      <div class="flex"><div class="max-w-[92%] bg-white border border-gray-100 rounded-2xl rounded-bl-md px-3.5 py-3 text-sm">
+      <div class="flex"><div class="max-w-[92%] bg-gray-50 rounded-2xl rounded-bl-md px-3.5 py-3 text-sm">
         <div class="whitespace-pre-line leading-relaxed ${m.error ? 'text-red-600' : ''}">${esc(m.text)}</div>
-        ${m.pending || m.error ? '' : `<div class="flex gap-3 mt-2 text-[11px] font-bold text-gray-400">
-          <button onclick="copyText(state.aiChat[${i}].text, '已複製')">複製</button>
+        ${m.thinking || m.error || i < 0 ? '' : `<div class="flex gap-3 mt-2 text-[11px] font-bold text-gray-400">
+          <button onclick="copyText(chatMsgs()[${i}].text, '已複製')">複製</button>
           ${m.mode === 'shop' ? `<button onclick="aiToShopping(${i})" class="text-[#1A73E8]">＋ 加到購物清單</button>` : ''}
         </div>`}
       </div></div>`;
-  }).join('');
+  };
+  box.innerHTML = msgs.map((m, i) => bubble(m, i)).join('')
+    + (pend ? bubble(pend.user, -1) + bubble({ role: 'ai', text: '⏳ 導遊思考中…', thinking: true }, -1) : '');
+  hydratePhotos(box);
+  requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 
-function setAiMode(k) { state.aiMode = k; renderAiGuide(); }
-function clearAiPhoto() { state.aiPhoto = null; renderAiGuide(); }
+function setAiMode(k) { state.aiMode = k; state.modeMenu = false; renderAiTab(); }
+function startMode(k) {
+  setAiMode(k);
+  if (AI_MODES[k].needPhoto) $('signPhotoInput').click(); else $('aiInput').focus();
+}
+function toggleModeMenu(ev) { ev?.stopPropagation(); state.modeMenu = !state.modeMenu; renderAiTab(); }
+document.addEventListener('click', e => {
+  if (state.modeMenu && !e.target.closest?.('#aiModeMenu') && !e.target.closest?.('#aiModePill')) { state.modeMenu = false; renderAiTab(); }
+});
+function clearAiPhoto() { state.aiPhoto = null; renderAiTab(); }
+function newChat() { state.chatId = null; state.aiPhoto = null; renderAiTab(); $('aiInput').focus(); }
 
 async function handleSignPhoto(ev) {
   const file = ev.target.files[0];
   ev.target.value = '';
   if (!file) return;
-  try { state.aiPhoto = await shrinkImage(file, 1600, 0.85); renderAiGuide(); $('aiInput').focus(); }
+  try { state.aiPhoto = await shrinkImage(file, 1600, 0.85); renderAiTab(); $('aiInput').focus(); }
   catch (e) { toast(e.message); }
 }
 
 async function askGuide() {
-  const mode = state.aiMode;
-  const M = AI_MODES[mode];
+  if (state.aiBusy) { toast('等導遊回答完再問下一題'); return; }
+  const mode = state.aiMode, M = AI_MODES[mode];
   const q = $('aiInput').value.trim();
   const img = state.aiPhoto;
   if (!q && !img) { toast(M.needPhoto ? '先拍照或輸入問題' : '請輸入問題'); return; }
   $('aiInput').value = '';
-  state.aiPhoto = null;
-  const history = state.aiChat.filter(m => !m.pending && !m.error).slice(-6)
-    .map(m => `${m.role === 'user' ? '旅客' : '導遊'}：${String(m.text || '').slice(0, 400)}`).join('\n');
-  state.aiChat.push({ role: 'user', text: q, img, mode });
-  const pending = { role: 'ai', text: '⏳ 導遊思考中…', pending: true, mode };
-  state.aiChat.push(pending);
-  renderAiGuide();
-  const prompt = `${M.sys}
+  state.aiPhoto = null; state.modeMenu = false;
+  const isNew = !state.chatId;
+  const cid = state.chatId || `c${Date.now().toString(36)}`;
+  const prev = isNew ? [] : chatMsgs();
+  const history = prev.filter(m => !m.error).slice(-6).map(m => `${m.role === 'user' ? '旅客' : '導遊'}：${String(m.text || '（照片）').slice(0, 400)}`).join('\n');
+  state.chatId = cid;
+  state.aiPending = { cid, user: { role: 'user', text: q, mode, img } };
+  state.aiBusy = true;
+  renderAiTab();
+
+  // 照片壓小後存起來，對話紀錄才看得到
+  let photo = null;
+  if (img) { try { photo = await savePhoto(await shrinkDataUrl(img, 1000, 0.6)); } catch { /* 存不了就算了 */ } }
+
+  const titleAsk = isNew ? '\n\n回答完後，最後另起一行輸出「【標題】」加上 12 個字以內、概括這次提問的對話標題（例如：一蘭菜單翻譯）。' : '';
+  const prompt = `${M.sys}${titleAsk}
 
 旅客目前位置：${state.myLoc.label}（${state.myLoc.lat.toFixed(4)}, ${state.myLoc.lng.toFixed(4)}）。現在是東京時間 ${tokyoDate()} ${tokyoTime()}。
 ${history ? `\n先前對話：\n${history}\n` : ''}
 旅客：${q || '（請看照片）'}`.slice(0, 3900);
-  try {
-    const reply = await callAi(prompt, img ? img.split(',')[1] : null, 'image/jpeg');
-    pending.text = reply ?? '（示範模式：主控者尚未設定 AI 伺服器）';
-    pending.pending = false;
-  } catch (e) {
-    pending.text = `⚠️ ${e.message}`; pending.pending = false; pending.error = true;
-  }
-  renderAiChat();
+
+  let text, error = false;
+  try { text = (await callAi(prompt, img ? img.split(',')[1] : null, 'image/jpeg')) ?? '（示範模式：主控者尚未設定 AI 伺服器）'; }
+  catch (e) { text = `⚠️ ${e.message}`; error = true; }
+
+  let title = curChat()?.title || '';
+  const tm = text.match(/\n?[ \t]*【標題】[：:\s]*(.+?)\s*$/);
+  if (tm) { text = text.slice(0, tm.index).trim(); if (!title) title = tm[1].replace(/[「」]/g, '').trim().slice(0, 20); }
+  if (!title) title = (q || M.name).replace(/\s+/g, ' ').slice(0, 18);
+
+  const now = Date.now();
+  const msgs = [...prev, { role: 'user', text: q, mode, photo, t: now }, { role: 'ai', text, mode, error: error || null, t: now }];
+  const chat = { title, mode, createdAt: curChat()?.createdAt || now, updatedAt: now, messages: msgs };
+  state.chats = { ...(state.chats || {}), [cid]: chat };
+  state.aiPending = null; state.aiBusy = false;
+  renderAiTab();
+  try { await set(ref(db, `userdata/${state.user.uid}/chats/${cid}`), chat); }
+  catch (e) { toast('對話紀錄存檔失敗'); log('error', `對話存檔失敗：${e.message}`); }
 }
 
-function askAiForSpot(spotId) {
-  const target = ITINERARY_DAYS.flatMap(d => d.items).find(i => i.id === spotId);
-  if (!target) return;
+function openChatHistory() {
+  const list = Object.entries(state.chats || {}).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+  openSheet(`${sheetHead('對話紀錄')}
+    <button onclick="closeSheet(); newChat()" class="w-full mb-3 bg-inkDark text-white text-sm font-bold py-3 rounded-xl">＋ 開新對話</button>
+    ${list.length ? `<div class="divide-y divide-gray-50">${list.map(([id, c]) => {
+      const n = Array.isArray(c.messages) ? c.messages.length : Object.keys(c.messages || {}).length;
+      const d = new Date((c.updatedAt || 0) + 9 * 3600e3).toISOString();
+      return `<div class="flex items-center gap-3 py-2.5 ${id === state.chatId ? 'bg-gray-50 -mx-2 px-2 rounded-xl' : ''}">
+        <button onclick="openChat('${id}')" class="flex-1 min-w-0 flex items-center gap-3 text-left">
+          <span class="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-xl shrink-0">${AI_MODES[c.mode]?.icon || '💬'}</span>
+          <span class="min-w-0"><span class="block text-sm font-bold truncate">${esc(c.title || '對話')}</span><span class="block text-[11px] text-gray-400">${d.slice(5, 10).replace('-', '/')} ${d.slice(11, 16)}・${Math.ceil(n / 2)} 題</span></span>
+        </button>
+        <button onclick="deleteChat('${id}')" class="w-8 h-8 rounded-full text-gray-300 text-lg shrink-0" aria-label="刪除這段對話">🗑</button>
+      </div>`;
+    }).join('')}</div>` : '<p class="text-center text-xs text-gray-400 py-8">還沒有對話紀錄</p>'}`);
+}
+
+function openChat(id) {
+  state.chatId = id;
+  state.aiMode = state.chats[id]?.mode || state.aiMode;
+  state.aiSeg = 'chat';
+  closeSheet();
+  renderAiTab();
+}
+
+async function deleteChat(id) {
+  const c = state.chats[id];
+  if (!confirm(`刪除「${c?.title || '這段對話'}」？`)) return;
+  const msgs = Array.isArray(c?.messages) ? c.messages : Object.values(c?.messages || {});
+  await Promise.all(msgs.filter(m => m.photo).map(m => deletePhoto(m.photo)));
+  await remove(ref(db, `userdata/${state.user.uid}/chats/${id}`));
+  delete state.chats[id];
+  if (state.chatId === id) state.chatId = null;
+  renderAiTab();
+  openChatHistory();
+}
+
+// 從其他頁面發問：一律開新對話
+function askInNewChat(mode, question) {
   switchTab('ai');
-  state.aiMode = 'route';
-  renderAiGuide();
-  $('aiInput').value = `我現在在「${state.myLoc.label}」，要去「${target.title}」，怎麼搭最不會走錯？`;
+  state.aiSeg = 'chat';
+  state.chatId = null;
+  state.aiMode = mode;
+  renderAiTab();
+  $('aiInput').value = question;
   askGuide();
 }
-// 舊版捷徑相容
+function askAiForSpot(spotId) {
+  const target = ITINERARY_DAYS.flatMap(d => d.items).find(i => i.id === spotId);
+  if (target) askInNewChat('route', `我現在在「${state.myLoc.label}」，要去「${target.title}」，怎麼搭最不會走錯？`);
+}
 function askAiRoute() { askGuide(); }
 
-function aiToShopping(i) {
-  const ans = state.aiChat[i];
-  const userMsg = state.aiChat.slice(0, i).reverse().find(m => m.role === 'user');
+async function aiToShopping(i) {
+  const msgs = chatMsgs();
+  const ans = msgs[i];
+  const userMsg = msgs.slice(0, i).reverse().find(m => m.role === 'user');
   const first = String(ans.text).split('\n').find(l => l.includes('品名')) || '';
   const name = (first.match(/品名[:：]\s*([^｜|]+)/) || [])[1]?.trim() || userMsg?.text?.slice(0, 30) || '';
   const brand = (first.match(/品牌[:：]\s*(.+)$/) || [])[1]?.trim() || '';
-  openShoppingForm(null, { name, brand, intro: String(ans.text).slice(0, 500), photoData: userMsg?.img ? null : null });
-  if (userMsg?.img) shrinkDataUrl(userMsg.img, 700, 0.6).then(d => { state.shopDraft.photoData = d; renderShoppingForm(); });
+  openShoppingForm(null, { name, brand, intro: String(ans.text).slice(0, 500) });
+  if (userMsg?.photo) {
+    const url = await loadPhoto(userMsg.photo);
+    if (url) { state.shopDraft.photoData = await shrinkDataUrl(url, 700, 0.6); renderShoppingForm(); }
+  }
 }
 function shrinkDataUrl(dataUrl, max, q) {
   return fetch(dataUrl).then(r => r.blob()).then(b => shrinkImage(b, max, q));
@@ -3158,7 +3281,8 @@ Object.assign(window, {
   state, copyText, setAiMode, clearAiPhoto, askGuide, aiToShopping, renderShopping, openShoppingForm, renderShoppingForm, draftPhoto,
   saveShopping, deleteShopping, toggleBought, shopToExpense, renderWeather, renderWardrobe, toggleWear, confirmWear, washCloth, washAll,
   openClothForm, renderClothForm, saveCloth, deleteCloth, openEmergencyCard, showMyEmergencyCard, openProfileForm, saveProfile,
-  openRefundGuide, goHome, showTaxiCard, askAiGoHome
+  openRefundGuide, goHome, showTaxiCard, askAiGoHome,
+  setAiSeg, startMode, toggleModeMenu, newChat, openChatHistory, openChat, deleteChat, chatMsgs, askInNewChat
 });
 
 setInterval(() => { if (state.entered) { renderHeaderLoc(); if (state.currentTab === 'radar') renderRadar(); if (state.currentTab === 'home') renderHome(); } }, 30000);
