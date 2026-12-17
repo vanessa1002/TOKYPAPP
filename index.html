@@ -100,6 +100,7 @@
         </span>
       </button>
       <span id="roleChip" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 shrink-0">👑</span>
+      <button onclick="switchTab('emergency')" class="shrink-0 bg-red-50 text-red-600 text-[11px] font-extrabold px-2 py-1 rounded-full" aria-label="緊急資訊">SOS</button>
       <span id="connChip" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 shrink-0">連線中</span>
       <button onclick="switchTab('radar')" class="shrink-0 bg-white rounded-xl px-2.5 py-1 text-right border border-gray-100">
         <div id="headerNearestName" class="text-[10px] text-gray-400 font-bold">旅伴</div>
@@ -113,6 +114,7 @@
       <section id="tab-home" class="px-4 pt-2 pb-4 space-y-4">
         <div id="homeHello"></div>
         <div id="homeNext"></div>
+        <div id="homeWeather"></div>
         <div class="grid grid-cols-4 gap-2">
           <button onclick="openExpenseForm()" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">💴</span><span class="text-[11px] font-bold">記一筆</span></button>
           <button onclick="switchTab('ai'); setTimeout(()=>document.getElementById('signPhotoInput').click(), 200)" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">📷</span><span class="text-[11px] font-bold">拍照問 AI</span></button>
@@ -193,40 +195,25 @@
         </div>
       </section>
 
-      <!-- ===== 分頁：AI ===== -->
-      <section id="tab-ai" class="hidden p-3.5 space-y-3.5">
-        <div class="bg-white rounded-2xl p-3.5 border border-gray-200 flex items-center justify-between">
-          <span class="text-xs font-extrabold text-gray-500">AI 導遊引擎（由主控者設定）</span>
+      <!-- ===== 分頁：AI 日本導遊 ===== -->
+      <section id="tab-ai" class="hidden px-4 pt-2 pb-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-extrabold">AI 日本導遊</h2>
           <span id="aiEngineBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100">--</span>
         </div>
-
-        <div class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-extrabold">📷 拍照問 AI</h3>
-            <span class="text-[11px] font-bold bg-red-50 text-red-600 px-2 py-0.5 rounded">防搭錯車種</span>
-          </div>
-          <p class="text-xs text-gray-600 leading-relaxed">看不懂日文看板？拍一張電子看板、月台編號或售票機畫面，AI 用繁體中文告訴你往哪走、搭哪班車。</p>
-          <label class="block w-full cursor-pointer">
-            <input type="file" id="signPhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handleSignPhoto(event)" />
-            <div class="w-full border-2 border-dashed border-gray-300 rounded-2xl py-4 px-3 text-center bg-bgSoft">
-              <div class="text-2xl mb-1">📸</div>
-              <div class="text-sm font-extrabold">點此開啟相機拍照／選擇照片</div>
-            </div>
-          </label>
-          <div id="signResultWrapper" class="hidden space-y-2.5 pt-1">
-            <img id="signPreviewImage" src="" alt="指示牌預覽" class="w-full max-h-52 object-cover rounded-xl border border-gray-200" />
-            <div id="signAiOutput" class="bg-bgSoft border border-gray-300 rounded-xl p-3.5 text-sm leading-relaxed whitespace-pre-line"></div>
+        <div id="aiModes" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        <div class="bg-white rounded-3xl p-3 border border-gray-100 space-y-2">
+          <div id="aiPhotoPreview"></div>
+          <div class="flex items-end gap-2">
+            <label class="shrink-0 w-11 h-11 rounded-2xl bg-gray-100 flex items-center justify-center text-xl cursor-pointer" aria-label="拍照">
+              <input type="file" id="signPhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handleSignPhoto(event)" />📷
+            </label>
+            <textarea id="aiInput" rows="2" placeholder="" class="flex-1 bg-gray-50 rounded-2xl px-3 py-2.5 text-sm outline-none border border-gray-100 focus:border-gray-400 resize-none"></textarea>
+            <button onclick="askGuide()" class="shrink-0 w-11 h-11 rounded-2xl bg-inkDark text-white text-lg font-bold" aria-label="送出">↑</button>
           </div>
         </div>
-
-        <div class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
-          <h3 class="text-base font-extrabold">🗺️ 問路線</h3>
-          <textarea id="aiRouteQuestion" rows="2" placeholder="例如：我現在在吉祥寺，臨時想去神田神社，怎麼搭最不會轉錯車？" class="w-full bg-bgSoft rounded-xl p-3 text-sm border border-gray-200 outline-none focus:border-inkDark"></textarea>
-          <button onclick="askAiRoute()" id="askAiRouteBtn" class="w-full bg-inkDark text-white text-sm font-extrabold py-3 rounded-xl active:scale-95 transition">詢問 AI 防呆轉乘路線</button>
-          <div id="aiRouteOutput" class="hidden bg-bgSoft border border-gray-300 rounded-xl p-3.5 text-sm leading-relaxed whitespace-pre-line"></div>
-        </div>
-
-        <div class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
+        <div id="aiChat" class="space-y-3"></div>
+        <div class="bg-white rounded-3xl p-4 border border-gray-100 space-y-3">
           <div class="flex items-center justify-between">
             <h3 id="jpCardSection" class="text-base font-extrabold">🗣️ 日文溝通大字卡</h3>
             <span class="text-[11px] font-bold text-gray-500">點字卡全螢幕</span>
@@ -237,6 +224,38 @@
           </div>
           <div id="jpCardContainer" class="space-y-2 pt-1"></div>
         </div>
+      
+      </section>
+
+      <!-- ===== 子頁：購物清單 ===== -->
+      <section id="tab-shopping" class="hidden px-4 pt-2 pb-4">
+        <button onclick="switchTab('more')" class="text-sm font-bold text-gray-500">‹ 其他</button>
+        <div class="flex items-center justify-between mt-2">
+          <h2 class="text-xl font-extrabold">購物清單</h2>
+          <button onclick="openShoppingForm()" class="bg-inkDark text-white text-sm font-bold px-4 py-2 rounded-full">＋ 新增</button>
+        </div>
+        <div id="shopSummary" class="text-xs text-gray-500 mt-1"></div>
+        <input oninput="state.shopQuery=this.value; renderShopping()" placeholder="🔍 搜尋品名、品牌、商店" class="w-full bg-white rounded-2xl px-4 py-2.5 text-sm border border-gray-100 mt-3 outline-none focus:border-gray-400" />
+        <div id="shopGroupBtns" class="flex gap-1.5 mt-3"></div>
+        <div id="shopList"></div>
+      </section>
+
+      <!-- ===== 子頁：電子衣櫃 ===== -->
+      <section id="tab-wardrobe" class="hidden px-4 pt-2 pb-4">
+        <button onclick="switchTab('more')" class="text-sm font-bold text-gray-500">‹ 其他</button>
+        <h2 class="text-xl font-extrabold mt-2">電子衣櫃</h2>
+        <div class="bg-gradient-to-br from-sky-100 to-amber-50 rounded-3xl p-4 mt-3">
+          <div id="wxChips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2"></div>
+          <div id="wxBody"></div>
+        </div>
+        <div id="wardrobeBody"></div>
+      </section>
+
+      <!-- ===== 子頁：緊急資訊 ===== -->
+      <section id="tab-emergency" class="hidden px-4 pt-2 pb-4">
+        <button onclick="switchTab('more')" class="text-sm font-bold text-gray-500">‹ 其他</button>
+        <h2 class="text-xl font-extrabold mt-2 mb-3">🆘 緊急資訊</h2>
+        <div id="emergencyBody"></div>
       </section>
 
       <!-- ===== 分頁：我的 ===== -->
@@ -576,6 +595,7 @@ const state = {
   locMode: localStorage.getItem('tg_locmode') || 'sim',
   sharing: localStorage.getItem('tg_sharing') !== 'off',
   selectedDay: null, expenses: {}, todos: {}, settings: {}, rate: 0.21, rateLive: false, photoCache: {}, expFilter: 'all', expDraft: null,
+  aiMode: 'scene', aiChat: [], aiPhoto: null, shopping: {}, wardrobe: {}, outfitLog: {}, profile: {}, wxCache: {}, wearSel: {}, wearMode: false,
   jpCards: [...PRESET_JP_CARDS], activeJpCard: PRESET_JP_CARDS[0], pendingCustomDest: '',
   logs: [], workerStatus: null, lastFix: null, gpsError: null, aiUsage: '',
   unsubs: [], joining: false, currentTab: 'home'
@@ -732,7 +752,7 @@ function enterApp() {
   renderNav();
   state.selectedDay = pickDefaultDay();
   renderPresetLocations(); renderJpCards();
-  ['home', 'expense', 'itinerary', 'radar', 'ai', 'more', 'me', 'admin'].forEach(t => $(`tab-${t}`).classList.toggle('hidden', t !== state.currentTab));
+  ALL_TABS.forEach(t => $(`tab-${t}`).classList.toggle('hidden', t !== state.currentTab));
   $('meSharing').checked = state.sharing;
 
   const sub = (path, fn) => state.unsubs.push(onValue(ref(db, path), s => fn(s.val()), e => log('error', `讀取 ${path} 失敗：${e.message}`)));
@@ -743,8 +763,12 @@ function enterApp() {
   sub(`userdata/${uid}/expenses`, v => { state.expenses = v || {}; renderExpenses(); renderHome(); renderItinerary(); });
   sub(`userdata/${uid}/todos`, v => { state.todos = v || {}; renderTodos(); });
   sub(`userdata/${uid}/settings`, v => { state.settings = v || {}; if (state.settings.rate) state.rate = +state.settings.rate; renderExpenses(); });
-  loadRate();
-  renderItinerary(); renderHome(); renderMore(); renderExpenses();
+  sub(`userdata/${uid}/shopping`, v => { state.shopping = v || {}; if (state.currentTab === 'shopping') renderShopping(); });
+  sub(`userdata/${uid}/wardrobe`, v => { state.wardrobe = v || {}; if (state.currentTab === 'wardrobe') renderWardrobe(); });
+  sub(`userdata/${uid}/outfitLog`, v => { state.outfitLog = v || {}; if (state.currentTab === 'wardrobe') renderWardrobe(); });
+  sub(`userdata/${uid}/profile`, v => { state.profile = v || {}; if (state.currentTab === 'emergency') renderEmergency(); });
+  loadRate(); loadTodayWeather();
+  renderItinerary(); renderHome(); renderMore(); renderExpenses(); renderAiGuide();
   sub(`members/${uid}`, v => {
     if (v) { $('meName').value = v.name || ''; return; }
     if (!state.isAdmin && state.entered) { log('info', '已被移出群組'); teardown(); showKicked(); }
@@ -945,8 +969,9 @@ async function showKicked() {
 }
 function showSetup(html) { $('setupMsg').innerHTML = html; showScreen('setup'); }
 
+const ALL_TABS = ['home', 'expense', 'itinerary', 'radar', 'ai', 'more', 'me', 'admin', 'shopping', 'wardrobe', 'emergency'];
 const NAV_TABS = [['home', '🏠', '主畫面'], ['expense', '💴', '記帳'], ['itinerary', '🗓️', '行程'], ['radar', '📡', '定位'], ['ai', '🤖', 'AI'], ['more', '☰', '其他']];
-const TAB_PARENT = { me: 'more', admin: 'more' };
+const TAB_PARENT = { me: 'more', admin: 'more', shopping: 'more', wardrobe: 'more', emergency: 'more' };
 function renderNav() {
   const active = TAB_PARENT[state.currentTab] || state.currentTab;
   setHTML($('bottomNav'), NAV_TABS.map(([id, icon, label]) => `
@@ -959,12 +984,16 @@ function renderNav() {
 function switchTab(tab) {
   if (tab === 'admin' && !state.isAdmin) return;
   state.currentTab = tab;
-  ['home', 'expense', 'itinerary', 'radar', 'ai', 'more', 'me', 'admin'].forEach(t => $(`tab-${t}`).classList.toggle('hidden', t !== tab));
+  ALL_TABS.forEach(t => $(`tab-${t}`).classList.toggle('hidden', t !== tab));
   renderNav();
   if (tab === 'home') renderHome();
   if (tab === 'expense') renderExpenses();
   if (tab === 'itinerary') renderItinerary();
   if (tab === 'more') renderMore();
+  if (tab === 'ai') renderAiGuide();
+  if (tab === 'shopping') renderShopping();
+  if (tab === 'wardrobe') { renderWardrobe(); renderWeather(); }
+  if (tab === 'emergency') renderEmergency();
   if (tab === 'radar') setTimeout(renderRadar, 60);
   if (tab === 'me') renderMeGps();
   if (tab === 'admin') { renderAdmin(); renderLogs(); }
@@ -1487,14 +1516,6 @@ function renderLogs() {
 function clearLogs() { state.logs = []; renderLogs(); }
 function toggleRaw() { $('adminRaw').classList.toggle('hidden'); renderAdmin(); }
 
-function askAiForSpot(spotId) {
-  const target = ITINERARY_DAYS.flatMap(d => d.items).find(i => i.id === spotId);
-  if (!target) return;
-  switchTab('ai');
-  $('aiRouteQuestion').value = `我現在在「${state.myLoc.label}」，正要去「${target.title}」。請給我最不容易走錯月台、不會搭錯車種（避開特急/急行過站）的轉乘步驟與站內走路方向！`;
-  askAiRoute();
-}
-
 function renderPresetLocations() {
   $('presetLocGrid').innerHTML = TOKYO_PRESETS.map(p => `
     <button onclick="selectPresetLoc('${p.id}')" class="text-left p-2.5 rounded-xl bg-bgSoft border border-gray-200 active:scale-95">
@@ -1552,40 +1573,6 @@ function shrinkImage(file, max = 1600, quality = 0.85) {
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('無法讀取照片')); };
     img.src = url;
   });
-}
-
-async function handleSignPhoto(event) {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
-  const out = $('signAiOutput');
-  $('signResultWrapper').classList.remove('hidden');
-  out.textContent = '⏳ 壓縮照片中…';
-  try {
-    const dataUrl = await shrinkImage(file);
-    $('signPreviewImage').src = dataUrl;
-    out.textContent = '⏳ AI 正在讀看板並檢查月台與車種…';
-    const prompt = `你是精通東京鐵路的台灣導遊。旅客目前在「${state.myLoc.label}」，拍了一張日本車站看板或指示牌。請用繁體中文條列回答：
-1. 照片上的日文寫了什麼（路線名、終點站、月台編號、車種如各駅停車/急行/特急）？
-2. 防搭錯車提醒：這班車或這個方向容易坐過站或搭錯支線嗎？該往哪邊走最安全？`;
-    const reply = await callAi(prompt, dataUrl.split(',')[1], 'image/jpeg');
-    out.textContent = reply ?? '【示範模式：主控者尚未設定 AI 伺服器】\n1. 看板請核對「種別（列車等級）」與「行先（終點站）」。\n2. 要去中小站時，看到「急行」「特急」先不要上車，等「各駅停車」最安全。';
-  } catch (e) { out.textContent = `⚠️ AI 辨識失敗：${e.message}`; }
-}
-
-async function askAiRoute() {
-  const q = $('aiRouteQuestion').value.trim();
-  if (!q) { toast('請輸入想問的路線問題'); return; }
-  const btn = $('askAiRouteBtn'), out = $('aiRouteOutput');
-  btn.disabled = true; btn.textContent = '⏳ 正在規劃路線…';
-  out.classList.remove('hidden'); out.textContent = '正在分析路線與月台方向…';
-  const prompt = `你是東京自由行防迷路專家。旅客目前位置：「${state.myLoc.label}」（座標 ${state.myLoc.lat.toFixed(4)}, ${state.myLoc.lng.toFixed(4)}）。問題：「${q}」。
-請用繁體中文給出最簡單、最不容易走錯月台的轉乘步驟，包含：① 路線顏色與名稱 ② 列車終點站方向 ③ 是否要避開急行/特急 ④ 建議出口。若不確定即時班次，請提醒旅客以車站看板為準。`;
-  try {
-    const reply = await callAi(prompt);
-    out.textContent = reply ?? `【示範模式：主控者尚未設定 AI 伺服器】\n從「${state.myLoc.label}」出發：\n1. 先搭 JR 山手線或東京 Metro 到轉乘大站。\n2. 轉私鐵時確認看板的終點站與「各駅停車」。\n3. 到站後跟著黃底黑字「出口案内」出站。`;
-  } catch (e) { out.textContent = `⚠️ 查詢失敗：${e.message}`; }
-  finally { btn.disabled = false; btn.textContent = '詢問 AI 防呆轉乘路線'; }
 }
 
 function renderJpCards() {
@@ -2299,19 +2286,655 @@ function renderMore() {
       <span class="text-xs ${soon ? 'text-gray-400 font-bold' : 'text-gray-300'}">${soon ? '即將推出' : '›'}</span>
     </button>`;
   setHTML($('moreList'), `
+    <div class="text-xs font-bold text-gray-400 px-2 mb-2">旅行工具</div>
+    <div class="bg-white rounded-3xl divide-y divide-gray-50 border border-gray-100 overflow-hidden">
+      ${item('🛍️', '購物清單', `${Object.values(state.shopping || {}).filter(s => !s.bought).length} 項待買・依商店／品牌／分類`, "switchTab('shopping')")}
+      ${item('👕', '電子衣櫃＋天氣穿搭', `${Object.keys(state.wardrobe || {}).length} 件・髒衣簍 ${Object.values(state.wardrobe || {}).filter(c => c.status === 'dirty').length}`, "switchTab('wardrobe')")}
+      ${item('🆘', '緊急資訊', '110／119、中文熱線、災害、緊急字卡', "switchTab('emergency')")}
+    </div>
+    <div class="text-xs font-bold text-gray-400 px-2 mt-6 mb-2">設定</div>
     <div class="bg-white rounded-3xl divide-y divide-gray-50 border border-gray-100 overflow-hidden">
       ${item('👤', '我的設定', '名稱、位置分享、定位測試', "switchTab('me')")}
       ${item('💱', '預算與匯率', `1 日圓 ≈ ${state.rate.toFixed(3)} 台幣${state.rateLive ? '（即時）' : ''}`, 'openSettingsSheet()')}
       ${item('📤', '匯出記帳', '下載 CSV，可用 Excel／Google 試算表開啟', 'exportCsv()')}
       ${state.isAdmin ? item('👑', '主控台', 'AI 設定、成員管理、診斷', "switchTab('admin')") : ''}
     </div>
-    <div class="text-xs font-bold text-gray-400 px-2 mt-6 mb-2">第二階段</div>
-    <div class="bg-white rounded-3xl divide-y divide-gray-50 border border-gray-100 overflow-hidden">
-      ${item('🛍️', '購物清單', '想買的東西、在哪買、品牌分類', '', true)}
-      ${item('👕', '電子衣櫃＋天氣穿搭', '今天穿什麼、髒衣簍', '', true)}
-      ${item('🆘', '緊急資訊', '報警、急救、災害、緊急字卡', '', true)}
-    </div>
     <button onclick="logout()" class="w-full mt-6 text-xs font-bold text-gray-400 py-3">登出</button>`);
+}
+
+// =====================================================================
+// 第二階段：AI 日本導遊、購物清單、電子衣櫃＋天氣穿搭、緊急資訊
+// =====================================================================
+
+// ---------------- 照片共用（壓縮後存在自己的雲端空間） ----------------
+async function savePhoto(dataUrl) {
+  const pid = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  await set(ref(db, `userdata/${state.user.uid}/photos/${pid}`), dataUrl);
+  state.photoCache[pid] = dataUrl;
+  return pid;
+}
+async function deletePhoto(pid) {
+  if (pid) await remove(ref(db, `userdata/${state.user.uid}/photos/${pid}`)).catch(() => {});
+}
+// 清單裡的縮圖：先畫框，再逐張載入
+function hydratePhotos(root) {
+  root?.querySelectorAll('img[data-pid]:not([src])').forEach(async img => {
+    const url = await loadPhoto(img.dataset.pid);
+    if (url) img.src = url;
+  });
+}
+const thumb = (pid, cls = 'w-14 h-14') => pid
+  ? `<img data-pid="${esc(pid)}" alt="" class="${cls} rounded-xl object-cover bg-gray-100 shrink-0">`
+  : `<div class="${cls} rounded-xl bg-gray-50 shrink-0"></div>`;
+
+// ---------------- AI 日本導遊 ----------------
+const AI_MODES = {
+  menu: { icon: '📖', name: '菜單翻譯', ph: '例：哪些不含豬肉？推薦哪個？', needPhoto: true,
+    sys: '你是在日本陪同台灣旅客的導遊。請翻譯照片中的菜單，用繁體中文逐項列出：日文原名、中文翻譯、價格（日圓）、一句說明（口味、主要食材、會不會辣）。最後推薦 2～3 道，並提醒常見過敏原（蛋、乳、小麥、蝦蟹、花生）。旅客有提問時先回答提問。' },
+  scene: { icon: '🏙️', name: '街景／看板', ph: '例：這是哪裡？這個看板寫什麼？', needPhoto: true,
+    sys: '你是在東京陪同台灣旅客的導遊。辨識照片中的地點、看板、標誌或物品，用繁體中文說明：它是什麼、日文寫了什麼、旅客現在可以怎麼做。不確定的地方要說「可能」。若是車站看板，特別說明路線、終點方向和車種。' },
+  shop: { icon: '🛍️', name: '在哪買', ph: '例：這個在東京哪裡買得到？多少錢？', needPhoto: false,
+    sys: '你是熟悉東京購物的導遊。辨識照片或描述中的商品（品牌、品名），用繁體中文說明：① 它是什麼 ② 在東京哪類店買得到（例如唐吉訶德、松本清、Loft、Bic Camera、Animate），優先推薦旅客目前位置附近的商圈 ③ 大概價格 ④ 能不能免稅。第一行請寫「品名：XXX｜品牌：XXX」。' },
+  route: { icon: '🚃', name: '路線怎麼走', ph: '例：怎麼從這裡去神田神社？', needPhoto: false,
+    sys: '你是東京交通專家。用繁體中文給出最簡單、不容易走錯的路線，條列：① 路線名稱與顏色 ② 往哪個終點方向 ③ 哪些車種會停（急行、特急有沒有停）④ 在哪站下車、走哪個出口 ⑤ 大約時間與 IC 卡車資。班次不確定時提醒以現場看板為準。' },
+  chat: { icon: '💬', name: '自由問', ph: '禮儀、推薦、翻譯…什麼都可以問', needPhoto: false,
+    sys: '你是在日本陪同台灣旅客的親切導遊。用繁體中文簡潔回答，條列重點，不要長篇大論。' }
+};
+
+function renderAiGuide() {
+  const mode = AI_MODES[state.aiMode] || AI_MODES.scene;
+  setHTML($('aiModes'), Object.entries(AI_MODES).map(([k, m]) => `
+    <button onclick="setAiMode('${k}')" class="shrink-0 px-3.5 py-2 rounded-full text-xs font-bold ${state.aiMode === k ? 'bg-inkDark text-white' : 'bg-white border border-gray-200 text-gray-600'}">${m.icon} ${m.name}</button>`).join(''));
+  $('aiInput').placeholder = mode.ph;
+  $('aiPhotoPreview').innerHTML = state.aiPhoto
+    ? `<div class="relative inline-block"><img src="${state.aiPhoto}" alt="要問的照片" class="h-24 rounded-xl"><button onclick="clearAiPhoto()" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-inkDark text-white text-xs" aria-label="移除照片">✕</button></div>`
+    : (mode.needPhoto ? `<div class="text-[11px] text-gray-400">先拍照或選照片，再寫下你想問的（可以不寫）</div>` : '');
+  renderAiChat();
+}
+
+function renderAiChat() {
+  const box = $('aiChat');
+  if (!state.aiChat.length) {
+    box.innerHTML = `<div class="text-center text-xs text-gray-400 py-6 leading-relaxed">拍菜單、看板、街景或商品，<br>或直接打字問你的日本導遊 🙌</div>`;
+    return;
+  }
+  box.innerHTML = [...state.aiChat].reverse().map((m, ri) => {
+    const i = state.aiChat.length - 1 - ri;
+    if (m.role === 'user') return `
+      <div class="flex justify-end"><div class="max-w-[85%] bg-inkDark text-white rounded-2xl rounded-br-md px-3.5 py-2.5 text-sm">
+        <div class="text-[10px] text-gray-400 mb-0.5">${AI_MODES[m.mode]?.icon || ''} ${AI_MODES[m.mode]?.name || ''}</div>
+        ${m.img ? `<img src="${m.img}" alt="你拍的照片" class="rounded-lg max-h-40 mb-1.5">` : ''}
+        <div class="whitespace-pre-line">${esc(m.text || '（請看照片）')}</div></div></div>`;
+    return `
+      <div class="flex"><div class="max-w-[92%] bg-white border border-gray-100 rounded-2xl rounded-bl-md px-3.5 py-3 text-sm">
+        <div class="whitespace-pre-line leading-relaxed ${m.error ? 'text-red-600' : ''}">${esc(m.text)}</div>
+        ${m.pending || m.error ? '' : `<div class="flex gap-3 mt-2 text-[11px] font-bold text-gray-400">
+          <button onclick="copyText(state.aiChat[${i}].text, '已複製')">複製</button>
+          ${m.mode === 'shop' ? `<button onclick="aiToShopping(${i})" class="text-[#1A73E8]">＋ 加到購物清單</button>` : ''}
+        </div>`}
+      </div></div>`;
+  }).join('');
+}
+
+function setAiMode(k) { state.aiMode = k; renderAiGuide(); }
+function clearAiPhoto() { state.aiPhoto = null; renderAiGuide(); }
+
+async function handleSignPhoto(ev) {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try { state.aiPhoto = await shrinkImage(file, 1600, 0.85); renderAiGuide(); $('aiInput').focus(); }
+  catch (e) { toast(e.message); }
+}
+
+async function askGuide() {
+  const mode = state.aiMode;
+  const M = AI_MODES[mode];
+  const q = $('aiInput').value.trim();
+  const img = state.aiPhoto;
+  if (!q && !img) { toast(M.needPhoto ? '先拍照或輸入問題' : '請輸入問題'); return; }
+  $('aiInput').value = '';
+  state.aiPhoto = null;
+  const history = state.aiChat.filter(m => !m.pending && !m.error).slice(-6)
+    .map(m => `${m.role === 'user' ? '旅客' : '導遊'}：${String(m.text || '').slice(0, 400)}`).join('\n');
+  state.aiChat.push({ role: 'user', text: q, img, mode });
+  const pending = { role: 'ai', text: '⏳ 導遊思考中…', pending: true, mode };
+  state.aiChat.push(pending);
+  renderAiGuide();
+  const prompt = `${M.sys}
+
+旅客目前位置：${state.myLoc.label}（${state.myLoc.lat.toFixed(4)}, ${state.myLoc.lng.toFixed(4)}）。現在是東京時間 ${tokyoDate()} ${tokyoTime()}。
+${history ? `\n先前對話：\n${history}\n` : ''}
+旅客：${q || '（請看照片）'}`.slice(0, 3900);
+  try {
+    const reply = await callAi(prompt, img ? img.split(',')[1] : null, 'image/jpeg');
+    pending.text = reply ?? '（示範模式：主控者尚未設定 AI 伺服器）';
+    pending.pending = false;
+  } catch (e) {
+    pending.text = `⚠️ ${e.message}`; pending.pending = false; pending.error = true;
+  }
+  renderAiChat();
+}
+
+function askAiForSpot(spotId) {
+  const target = ITINERARY_DAYS.flatMap(d => d.items).find(i => i.id === spotId);
+  if (!target) return;
+  switchTab('ai');
+  state.aiMode = 'route';
+  renderAiGuide();
+  $('aiInput').value = `我現在在「${state.myLoc.label}」，要去「${target.title}」，怎麼搭最不會走錯？`;
+  askGuide();
+}
+// 舊版捷徑相容
+function askAiRoute() { askGuide(); }
+
+function aiToShopping(i) {
+  const ans = state.aiChat[i];
+  const userMsg = state.aiChat.slice(0, i).reverse().find(m => m.role === 'user');
+  const first = String(ans.text).split('\n').find(l => l.includes('品名')) || '';
+  const name = (first.match(/品名[:：]\s*([^｜|]+)/) || [])[1]?.trim() || userMsg?.text?.slice(0, 30) || '';
+  const brand = (first.match(/品牌[:：]\s*(.+)$/) || [])[1]?.trim() || '';
+  openShoppingForm(null, { name, brand, intro: String(ans.text).slice(0, 500), photoData: userMsg?.img ? null : null });
+  if (userMsg?.img) shrinkDataUrl(userMsg.img, 700, 0.6).then(d => { state.shopDraft.photoData = d; renderShoppingForm(); });
+}
+function shrinkDataUrl(dataUrl, max, q) {
+  return fetch(dataUrl).then(r => r.blob()).then(b => shrinkImage(b, max, q));
+}
+
+// ---------------- 購物清單 ----------------
+const SHOP_CATS = ['藥妝', '零食伴手禮', '動漫周邊', '服飾', '電器', '文具雜貨', '其他'];
+
+function renderShopping() {
+  const all = Object.entries(state.shopping || {});
+  const q = (state.shopQuery || '').toLowerCase();
+  const show = all.filter(([, s]) => (state.shopShowDone || !s.bought) && (!q || `${s.name} ${s.brand} ${s.where} ${s.cat}`.toLowerCase().includes(q)));
+  const left = all.filter(([, s]) => !s.bought);
+  const est = left.reduce((a, [, s]) => a + (+s.price || 0) * (+s.qty || 1), 0);
+  setHTML($('shopSummary'), `${left.length} 項待買${est ? `・預估 ${fmtYen(est)}` : ''}　<span class="text-gray-300">|</span>　已買 ${all.length - left.length}`);
+  const key = state.shopGroup || 'where';
+  setHTML($('shopGroupBtns'), [['where', '依商店'], ['brand', '依品牌'], ['cat', '依分類']].map(([k, l]) =>
+    `<button onclick="state.shopGroup='${k}'; renderShopping()" class="px-3 py-1.5 rounded-full text-xs font-bold ${key === k ? 'bg-inkDark text-white' : 'bg-white border border-gray-200 text-gray-500'}">${l}</button>`).join('') +
+    `<button onclick="state.shopShowDone=!state.shopShowDone; renderShopping()" class="ml-auto px-3 py-1.5 rounded-full text-xs font-bold ${state.shopShowDone ? 'bg-gray-200' : 'bg-white border border-gray-200'} text-gray-500">${state.shopShowDone ? '隱藏已買' : '顯示已買'}</button>`);
+  const groups = {};
+  show.forEach(([id, s]) => (groups[s[key] || '（未填）'] ||= []).push([id, s]));
+  const el = $('shopList');
+  setHTML(el, Object.keys(groups).length ? Object.entries(groups).sort().map(([g, items]) => `
+    <div class="mt-4">
+      <div class="text-xs font-bold text-gray-400 px-1 mb-1.5">${key === 'where' ? '📍' : key === 'brand' ? '🏷️' : '🗂️'} ${esc(g)}（${items.length}）</div>
+      <div class="bg-white rounded-2xl divide-y divide-gray-50 border border-gray-100">
+        ${items.map(([id, s]) => `
+          <div class="flex items-center gap-3 px-3 py-2.5">
+            <button onclick="toggleBought('${id}')" class="w-6 h-6 rounded-full border-2 shrink-0 flex items-center justify-center ${s.bought ? 'bg-jrGreen border-jrGreen text-white' : 'border-gray-300'}" aria-label="${s.bought ? '標為未買' : '標為已買'}">${s.bought ? '✓' : ''}</button>
+            <button onclick="openShoppingForm('${id}')" class="flex-1 min-w-0 flex items-center gap-3 text-left">
+              ${thumb(s.photo, 'w-12 h-12')}
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm font-bold truncate ${s.bought ? 'line-through text-gray-400' : ''}">${esc(s.name)}${(+s.qty || 1) > 1 ? ` ×${s.qty}` : ''}</span>
+                <span class="block text-[11px] text-gray-400 truncate">${[s.brand, key !== 'where' && s.where, key !== 'cat' && s.cat].filter(Boolean).map(esc).join('・')}</span>
+              </span>
+              ${s.price ? `<span class="text-xs font-bold text-gray-600 shrink-0">${fmtYen(s.price)}</span>` : ''}
+            </button>
+          </div>`).join('')}
+      </div>
+    </div>`).join('') : `<p class="text-center text-xs text-gray-400 py-10">${all.length ? '沒有符合的項目' : '還沒有想買的東西，按右上角「＋ 新增」'}</p>`);
+  hydratePhotos(el);
+}
+
+function openShoppingForm(id = null, preset = {}) {
+  const s = id ? { ...state.shopping[id] } : { name: '', brand: '', cat: '藥妝', where: '', price: '', qty: 1, intro: '', ...preset };
+  state.shopDraft = { id, ...s, photoData: preset.photoData || null, removePhoto: false };
+  renderShoppingForm();
+}
+function renderShoppingForm() {
+  const d = state.shopDraft;
+  const inp = (key, ph, type = 'text') => `<input value="${esc(d[key] ?? '')}" type="${type}" placeholder="${ph}" oninput="state.shopDraft['${key}']=this.value" class="w-full bg-gray-50 rounded-xl px-3 py-2.5 text-sm border border-gray-100 outline-none focus:border-gray-400" ${type === 'number' ? 'inputmode="numeric"' : ''}>`;
+  const lab = (t, h) => `<div><div class="text-xs font-bold text-gray-500 mb-1.5">${t}</div>${h}</div>`;
+  const photo = d.photoData || (d.photo && !d.removePhoto ? state.photoCache[d.photo] : null);
+  openSheet(`${sheetHead(d.id ? '編輯商品' : '新增想買的東西')}
+    <div class="space-y-4">
+      ${lab('品名', inp('name', '例：休足時間'))}
+      <div class="grid grid-cols-2 gap-2">${lab('品牌', inp('brand', '例：Lion'))}${lab('在哪買', inp('where', '例：松本清、Loft'))}</div>
+      ${lab('分類', `<div class="flex flex-wrap gap-1.5">${SHOP_CATS.map(c => `<button onclick="state.shopDraft.cat='${c}'; renderShoppingForm()" class="px-3 py-1.5 rounded-full text-xs font-bold ${d.cat === c ? 'bg-inkDark text-white' : 'bg-gray-100 text-gray-600'}">${c}</button>`).join('')}</div>`)}
+      <div class="grid grid-cols-2 gap-2">${lab('預估單價（日圓）', inp('price', '例：698', 'number'))}${lab('數量', inp('qty', '1', 'number'))}</div>
+      ${lab('介紹／備註', `<textarea rows="3" oninput="state.shopDraft.intro=this.value" placeholder="例：幫媽媽買、要買薰衣草味" class="w-full bg-gray-50 rounded-xl px-3 py-2.5 text-sm border border-gray-100 outline-none focus:border-gray-400">${esc(d.intro || '')}</textarea>`)}
+      ${lab('照片', `${photo ? `<div class="relative"><img src="${photo}" alt="商品照片" class="w-full max-h-56 object-contain rounded-xl bg-gray-50"><button onclick="state.shopDraft.photoData=null; state.shopDraft.removePhoto=true; renderShoppingForm()" class="absolute top-2 right-2 bg-white/90 rounded-full px-2.5 py-1 text-xs font-bold">移除</button></div>`
+        : d.photo && !d.removePhoto ? `<button onclick="loadPhoto('${d.photo}').then(renderShoppingForm)" class="w-full bg-gray-50 rounded-xl py-3 text-xs font-bold text-gray-500">📷 載入照片</button>` : ''}
+        <label class="block mt-2 cursor-pointer"><input type="file" accept="image/*" class="hidden" onchange="draftPhoto(event, 'shopDraft', renderShoppingForm)"><div class="w-full border-2 border-dashed border-gray-200 rounded-xl py-3 text-center text-xs font-bold text-gray-500">📷 ${photo ? '換一張' : '拍照或選照片'}</div></label>`)}
+      ${d.id ? `<button onclick="shopToExpense('${d.id}')" class="w-full bg-[#F0F7FF] text-[#1A73E8] text-xs font-bold py-3 rounded-xl">💴 買到了，順便記帳</button>` : ''}
+      <div class="flex gap-2">
+        ${d.id ? `<button onclick="deleteShopping('${d.id}')" class="px-4 bg-red-50 text-red-600 text-sm font-bold rounded-xl">刪除</button>` : ''}
+        <button onclick="saveShopping()" id="shopSaveBtn" class="flex-1 bg-inkDark text-white text-sm font-extrabold py-3.5 rounded-xl">儲存</button>
+      </div>
+    </div>`);
+}
+
+async function draftPhoto(ev, draftKey, rerender) {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try { state[draftKey].photoData = await shrinkImage(file, 700, 0.6); state[draftKey].removePhoto = false; rerender(); }
+  catch (e) { toast(e.message); }
+}
+
+// 共用：存草稿（含照片）到 userdata/<uid>/<node>/<id>
+async function saveDraft(node, draft, fields, btnId) {
+  const btn = $(btnId); if (btn) { btn.disabled = true; btn.textContent = '儲存中…'; }
+  try {
+    let photo = draft.removePhoto ? null : (draft.photo || null);
+    if (draft.photoData) photo = await savePhoto(draft.photoData);
+    if ((draft.removePhoto || draft.photoData) && draft.photo && draft.photo !== photo) await deletePhoto(draft.photo);
+    const rec = { photo, updatedAt: serverTimestamp() };
+    fields.forEach(k => { if (draft[k] !== undefined && draft[k] !== '') rec[k] = draft[k]; });
+    const id = draft.id || `${node[0]}${Date.now().toString(36)}`;
+    await set(ref(db, `userdata/${state.user.uid}/${node}/${id}`), rec);
+    closeSheet();
+    return id;
+  } catch (e) {
+    toast(`儲存失敗：${e.message}`); log('error', `${node} 儲存失敗：${e.message}`);
+    if (btn) { btn.disabled = false; btn.textContent = '儲存'; }
+    return null;
+  }
+}
+
+async function saveShopping() {
+  const d = state.shopDraft;
+  d.name = (d.name || '').trim();
+  if (!d.name) { toast('請輸入品名'); return; }
+  d.price = d.price ? Math.round(+d.price) : '';
+  d.qty = Math.max(1, Math.round(+d.qty || 1));
+  if (d.id) d.bought = state.shopping[d.id]?.bought || false; else d.bought = false;
+  if (await saveDraft('shopping', d, ['name', 'brand', 'cat', 'where', 'price', 'qty', 'intro', 'bought'], 'shopSaveBtn')) toast('已儲存');
+}
+async function deleteShopping(id) {
+  if (!confirm('刪除這個商品？')) return;
+  await deletePhoto(state.shopping[id]?.photo);
+  await remove(ref(db, `userdata/${state.user.uid}/shopping/${id}`));
+  closeSheet();
+}
+async function toggleBought(id) {
+  const s = state.shopping[id];
+  await update(ref(db, `userdata/${state.user.uid}/shopping/${id}`), { bought: !s.bought });
+  if (!s.bought) toast(`✓ 已買：${s.name}`);
+}
+function shopToExpense(id) {
+  const s = state.shopping[id];
+  update(ref(db, `userdata/${state.user.uid}/shopping/${id}`), { bought: true });
+  const catMap = { '零食伴手禮': 'souvenir' };
+  const subMap = { '藥妝': '藥妝', '服飾': '服飾', '動漫周邊': '動漫周邊', '電器': '電器' };
+  openExpenseForm(null, {
+    cat: catMap[s.cat] || 'shopping', sub: subMap[s.cat] || '',
+    amount: (+s.price || 0) * (+s.qty || 1) || '', note: `${s.name}${(+s.qty || 1) > 1 ? ` ×${s.qty}` : ''}${s.where ? `（${s.where}）` : ''}`
+  });
+}
+
+// ---------------- 天氣（Open-Meteo，免金鑰） ----------------
+const WX = c => c === 0 ? ['☀️', '晴'] : c <= 2 ? ['🌤️', '晴時多雲'] : c === 3 ? ['☁️', '陰'] : c <= 48 ? ['🌫️', '霧'] : c <= 57 ? ['🌦️', '毛毛雨'] : c <= 67 ? ['🌧️', '雨'] : c <= 77 ? ['❄️', '雪'] : c <= 82 ? ['🌦️', '陣雨'] : c <= 86 ? ['🌨️', '陣雪'] : ['⛈️', '雷雨'];
+
+function weatherTargets() {
+  const today = tokyoDate();
+  const list = [{ date: today, label: '今天', lat: state.myLoc.lat, lng: state.myLoc.lng, area: state.locMode === 'gps' ? '目前位置' : state.myLoc.station || '東京' }];
+  ITINERARY_DAYS.forEach(d => {
+    if (d.date === today) list.shift();
+    const lat = d.items.reduce((a, i) => a + i.lat, 0) / d.items.length;
+    const lng = d.items.reduce((a, i) => a + i.lng, 0) / d.items.length;
+    const area = d.title.replace(/^Day \d｜/, '').split(' ➔ ').slice(0, 2).join('・').replace(/（.*?）/g, '');
+    list.push({ date: d.date, label: fmtDateLabel(d.date).replace(/（.）/, ''), lat, lng, area });
+  });
+  return list;
+}
+
+async function fetchWeather(t) {
+  const key = `${t.date}|${t.lat.toFixed(2)}|${t.lng.toFixed(2)}`;
+  if (state.wxCache[key]) return state.wxCache[key];
+  const q = `latitude=${t.lat.toFixed(3)}&longitude=${t.lng.toFixed(3)}&timezone=Asia%2FTokyo`;
+  let r = null;
+  try {
+    const f = await (await fetch(`https://api.open-meteo.com/v1/forecast?${q}&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_min,precipitation_probability_max,wind_speed_10m_max&forecast_days=16`)).json();
+    const i = f.daily?.time?.indexOf(t.date) ?? -1;
+    if (i >= 0) r = { kind: 'forecast', code: f.daily.weather_code[i], max: f.daily.temperature_2m_max[i], min: f.daily.temperature_2m_min[i], feels: f.daily.apparent_temperature_min[i], rain: f.daily.precipitation_probability_max[i], wind: f.daily.wind_speed_10m_max[i] };
+  } catch { /* 下面用去年資料 */ }
+  if (!r) {
+    // 預報只有 16 天：更遠的日子先參考「去年同一天」的實際天氣
+    const ly = `${+t.date.slice(0, 4) - 1}${t.date.slice(4)}`;
+    try {
+      const a = await (await fetch(`https://archive-api.open-meteo.com/v1/archive?${q}&start_date=${ly}&end_date=${ly}&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_min,precipitation_sum,wind_speed_10m_max`)).json();
+      if (a.daily?.time?.length) r = { kind: 'lastyear', ly, code: a.daily.weather_code[0], max: a.daily.temperature_2m_max[0], min: a.daily.temperature_2m_min[0], feels: a.daily.apparent_temperature_min[0], rain: a.daily.precipitation_sum[0] >= 1 ? 70 : 10, wind: a.daily.wind_speed_10m_max[0] };
+    } catch { /* 無網路 */ }
+  }
+  if (r) state.wxCache[key] = r;
+  return r;
+}
+
+// 穿衣等級：0 很熱 … 4 很冷（看最低體感溫度與最高溫）
+function outfitLevel(w) {
+  const t = Math.min(w.feels ?? w.min, w.min) * 0.6 + w.max * 0.4;
+  return t >= 24 ? 0 : t >= 17 ? 1 : t >= 11 ? 2 : t >= 5 ? 3 : 4;
+}
+const OUTFIT_TEXT = [
+  { top: '短袖', bottom: '短褲或薄長褲', outer: '不用外套', acc: '防曬、太陽眼鏡', warm: ['薄'] },
+  { top: '長袖薄上衣', bottom: '長褲', outer: '薄外套（早晚用）', acc: '', warm: ['薄', '中'] },
+  { top: '長袖＋針織衫或薄毛衣', bottom: '長褲', outer: '中等厚度外套', acc: '', warm: ['中'] },
+  { top: '發熱衣＋毛衣', bottom: '厚長褲（可加內搭）', outer: '大衣或厚外套', acc: '圍巾', warm: ['中', '厚'] },
+  { top: '發熱衣＋厚毛衣', bottom: '厚長褲＋發熱褲', outer: '羽絨外套', acc: '圍巾、手套、毛帽、暖暖包', warm: ['厚'] }
+];
+
+function outfitSvg(lv, rain) {
+  const skin = '#FFE3C8', ink = '#121417';
+  const topC = ['#7DD3FC', '#A7F3D0', '#FDE68A', '#FCA5A5', '#C4B5FD'][lv];
+  const coatC = ['', '#CBD5E1', '#94A3B8', '#64748B', '#334155'][lv];
+  const legLen = lv === 0 ? 26 : 46;
+  return `<svg viewBox="0 0 140 170" class="w-28 h-32" role="img" aria-label="建議穿搭示意圖：${OUTFIT_TEXT[lv].outer}">
+    ${rain ? `<path d="M88 40 Q112 8 136 40 Z" fill="#60A5FA" stroke="${ink}" stroke-width="2"/><line x1="112" y1="40" x2="112" y2="92" stroke="${ink}" stroke-width="2"/><path d="M112 92 q0 6 -6 6" fill="none" stroke="${ink}" stroke-width="2"/>` : ''}
+    <line x1="56" y1="94" x2="56" y2="${94 + legLen}" stroke="${lv === 0 ? skin : '#475569'}" stroke-width="11" stroke-linecap="round"/>
+    <line x1="74" y1="94" x2="74" y2="${94 + legLen}" stroke="${lv === 0 ? skin : '#475569'}" stroke-width="11" stroke-linecap="round"/>
+    ${lv === 0 ? `<rect x="49" y="92" width="32" height="18" rx="5" fill="#60A5FA" stroke="${ink}" stroke-width="2"/>` : ''}
+    <line x1="48" y1="58" x2="${lv === 0 ? 38 : 34}" y2="${lv === 0 ? 76 : 90}" stroke="${lv === 0 ? skin : topC}" stroke-width="9" stroke-linecap="round"/>
+    <line x1="82" y1="58" x2="${lv === 0 ? 92 : 96}" y2="${lv === 0 ? 76 : 90}" stroke="${lv === 0 ? skin : topC}" stroke-width="9" stroke-linecap="round"/>
+    <rect x="47" y="50" width="36" height="46" rx="9" fill="${topC}" stroke="${ink}" stroke-width="2"/>
+    ${lv >= 1 ? `<path d="M44 52 h16 v${lv >= 3 ? 66 : 50} h-16 z M70 52 h16 v${lv >= 3 ? 66 : 50} h-16 z" fill="${coatC}" stroke="${ink}" stroke-width="2"/>
+      <line x1="40" y1="58" x2="32" y2="92" stroke="${coatC}" stroke-width="11" stroke-linecap="round"/><line x1="90" y1="58" x2="98" y2="92" stroke="${coatC}" stroke-width="11" stroke-linecap="round"/>` : ''}
+    ${lv >= 3 ? `<rect x="50" y="44" width="30" height="9" rx="4" fill="#F59E0B" stroke="${ink}" stroke-width="2"/><rect x="70" y="50" width="8" height="18" rx="3" fill="#F59E0B" stroke="${ink}" stroke-width="2"/>` : ''}
+    ${lv >= 4 ? `<circle cx="31" cy="94" r="6" fill="#E11D48" stroke="${ink}" stroke-width="2"/><circle cx="99" cy="94" r="6" fill="#E11D48" stroke="${ink}" stroke-width="2"/>` : ''}
+    <circle cx="65" cy="30" r="15" fill="${skin}" stroke="${ink}" stroke-width="2"/>
+    <circle cx="60" cy="29" r="1.8" fill="${ink}"/><circle cx="70" cy="29" r="1.8" fill="${ink}"/>
+    <path d="M60 36 q5 4 10 0" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>
+    ${lv >= 4 ? `<path d="M49 26 Q65 4 81 26 Z" fill="#E11D48" stroke="${ink}" stroke-width="2"/><circle cx="65" cy="9" r="4" fill="#fff" stroke="${ink}" stroke-width="2"/>` : ''}
+    ${lv === 0 ? `<circle cx="20" cy="22" r="9" fill="#FCD34D"/>` : ''}
+  </svg>`;
+}
+
+async function renderWeather() {
+  const targets = weatherTargets();
+  if (!state.wxDate || !targets.find(t => t.date === state.wxDate)) state.wxDate = targets[0].date;
+  const t = targets.find(x => x.date === state.wxDate);
+  setHTML($('wxChips'), targets.map(x => `<button onclick="state.wxDate='${x.date}'; renderWeather()" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${x.date === t.date ? 'bg-inkDark text-white' : 'bg-white/70 text-gray-600'}">${x.label}</button>`).join(''));
+  $('wxBody').innerHTML = `<div class="text-xs text-gray-500 py-6 text-center">⏳ 讀取天氣…</div>`;
+  const w = await fetchWeather(t);
+  if (state.wxDate !== t.date) return;
+  if (!w) { $('wxBody').innerHTML = `<div class="text-xs text-gray-500 py-6 text-center">讀不到天氣（沒有網路？）</div>`; return; }
+  const lv = outfitLevel(w), O = OUTFIT_TEXT[lv], [ico, desc] = WX(w.code);
+  const rain = w.rain >= 50;
+  // 從衣櫃挑出適合的衣服
+  const closet = Object.entries(state.wardrobe || {}).filter(([, c]) => (c.status || 'closet') === 'closet');
+  const pick = type => closet.filter(([, c]) => c.type === type && O.warm.includes(c.warmth)).slice(0, 2).map(([, c]) => c.name);
+  const mine = [['上衣', pick('上衣')], ['下身', pick('下身')], ['外套', lv >= 1 ? pick('外套') : []]].filter(([, l]) => l.length);
+  $('wxBody').innerHTML = `
+    <div class="flex items-center gap-3">
+      <div class="flex-1 min-w-0">
+        <div class="text-xs font-bold text-gray-500">${fmtDateLabel(t.date)}・${esc(t.area)}</div>
+        <div class="flex items-end gap-2 mt-1"><span class="text-4xl">${ico}</span><span class="text-2xl font-extrabold">${Math.round(w.min)}° / ${Math.round(w.max)}°</span></div>
+        <div class="text-xs text-gray-600 mt-1">${desc}・體感最低 ${Math.round(w.feels ?? w.min)}°・${w.kind === 'forecast' ? `降雨 ${w.rain ?? 0}%` : rain ? '有下雨' : '沒下雨'}・風 ${Math.round(w.wind)} km/h</div>
+        ${w.kind === 'lastyear' ? `<div class="text-[10px] text-amber-700 mt-1">預報還沒出來（只有 16 天內），先參考去年同一天</div>` : ''}
+      </div>
+      ${outfitSvg(lv, rain)}
+    </div>
+    <div class="grid grid-cols-2 gap-1.5 mt-3 text-xs">
+      <div class="bg-white/80 rounded-xl px-2.5 py-2"><b>上衣</b>　${O.top}</div>
+      <div class="bg-white/80 rounded-xl px-2.5 py-2"><b>下身</b>　${O.bottom}</div>
+      <div class="bg-white/80 rounded-xl px-2.5 py-2"><b>外套</b>　${O.outer}</div>
+      <div class="bg-white/80 rounded-xl px-2.5 py-2"><b>配件</b>　${[O.acc, rain && '雨傘', w.wind >= 30 && '防風'].filter(Boolean).join('、') || '—'}</div>
+    </div>
+    ${mine.length ? `<div class="text-xs text-gray-600 mt-2">👕 衣櫃裡可以穿：${mine.map(([k, l]) => `${k} ${l.map(esc).join('／')}`).join('；')}</div>` : ''}`;
+  if (t.date === tokyoDate()) state.wxToday = { ico, min: w.min, max: w.max, outer: O.outer, rain };
+  renderHomeWeather();
+}
+
+function renderHomeWeather() {
+  const el = $('homeWeather');
+  if (!el) return;
+  const w = state.wxToday;
+  el.innerHTML = w ? `<button onclick="switchTab('wardrobe')" class="w-full text-left bg-gradient-to-r from-sky-50 to-white rounded-2xl px-4 py-3 border border-gray-100 flex items-center gap-3">
+    <span class="text-2xl">${w.ico}</span><span class="flex-1 min-w-0"><span class="block text-sm font-extrabold">${Math.round(w.min)}° / ${Math.round(w.max)}°</span><span class="block text-xs text-gray-500 truncate">建議：${w.outer}${w.rain ? '・帶傘' : ''}</span></span><span class="text-gray-400">›</span></button>` : '';
+}
+async function loadTodayWeather() {
+  const t = weatherTargets()[0];
+  const w = await fetchWeather(t);
+  if (!w) return;
+  const lv = outfitLevel(w);
+  state.wxToday = { ico: WX(w.code)[0], min: w.min, max: w.max, outer: OUTFIT_TEXT[lv].outer, rain: w.rain >= 50 };
+  renderHomeWeather();
+}
+
+// ---------------- 電子衣櫃 ----------------
+const CLOTH_TYPES = ['上衣', '下身', '外套', '連身', '鞋襪', '配件'];
+const WARMTH = ['薄', '中', '厚'];
+
+function renderWardrobe() {
+  const all = Object.entries(state.wardrobe || {});
+  const by = st => all.filter(([, c]) => (c.status || 'closet') === st);
+  const closet = by('closet'), dirty = by('dirty');
+  const sel = state.wearSel || {};
+  const card = ([id, c], selectable, selected) => `
+    <button onclick="${selectable ? `toggleWear('${id}')` : `openClothForm('${id}')`}" class="relative bg-white rounded-2xl p-2 border-2 text-left ${selected ? 'border-[#1A73E8]' : 'border-transparent'}">
+      ${c.photo ? `<img data-pid="${esc(c.photo)}" alt="" class="w-full aspect-square rounded-xl object-cover bg-gray-100">` : `<div class="w-full aspect-square rounded-xl bg-gray-50 flex items-center justify-center text-3xl">${{ 上衣: '👕', 下身: '👖', 外套: '🧥', 連身: '👗', 鞋襪: '👟', 配件: '🧣' }[c.type] || '👕'}</div>`}
+      <div class="text-xs font-bold truncate mt-1.5">${esc(c.name)}</div>
+      <div class="text-[10px] text-gray-400">${esc(c.type)}・${esc(c.warmth || '中')}</div>
+      ${selected ? '<span class="absolute top-3 right-3 w-6 h-6 rounded-full bg-[#1A73E8] text-white text-xs flex items-center justify-center">✓</span>' : ''}
+    </button>`;
+  const picking = state.wearMode;
+  const selCount = Object.keys(sel).length;
+  const groups = ['基本衣物', '配件'].map(g => {
+    const items = closet.filter(([, c]) => g === '配件' ? c.type === '配件' : c.type !== '配件');
+    const sorted = items.sort((a, b) => CLOTH_TYPES.indexOf(a[1].type) - CLOTH_TYPES.indexOf(b[1].type));
+    return `<div class="mt-4"><div class="text-xs font-bold text-gray-400 px-1 mb-2">${g === '配件' ? '🧣 配件區' : '👕 衣櫃'}（${items.length}）</div>
+      ${items.length ? `<div class="grid grid-cols-3 gap-2">${sorted.map(e => card(e, picking, !!sel[e[0]])).join('')}</div>` : `<p class="text-xs text-gray-400 px-1">還沒有${g === '配件' ? '配件' : '衣服'}</p>`}</div>`;
+  }).join('');
+  const el = $('wardrobeBody');
+  el.innerHTML = `
+    <div class="flex gap-2 mt-4">
+      ${picking ? `<button onclick="confirmWear()" class="flex-1 bg-[#1A73E8] text-white text-sm font-bold py-3 rounded-xl">確定今天穿這 ${selCount} 件 → 髒衣簍</button>
+        <button onclick="state.wearMode=false; state.wearSel={}; renderWardrobe()" class="px-4 bg-gray-100 text-sm font-bold rounded-xl">取消</button>`
+      : `<button onclick="state.wearMode=true; state.wearSel={}; renderWardrobe()" class="flex-1 bg-inkDark text-white text-sm font-bold py-3 rounded-xl">☑️ 勾選今天穿的</button>
+        <button onclick="openClothForm()" class="px-4 bg-white border border-gray-200 text-sm font-bold rounded-xl">＋ 衣服</button>`}
+    </div>
+    ${groups}
+    <div class="mt-6 bg-amber-50/70 rounded-3xl p-4">
+      <div class="flex items-center justify-between">
+        <div class="text-sm font-extrabold">🧺 髒衣簍（${dirty.length}）</div>
+        ${dirty.length ? `<button onclick="washAll()" class="text-xs font-bold text-[#1A73E8]">全部洗好了</button>` : ''}
+      </div>
+      ${dirty.length ? `<div class="mt-2 divide-y divide-amber-100">${dirty.map(([id, c]) => `
+        <div class="flex items-center gap-3 py-2">
+          ${thumb(c.photo, 'w-10 h-10')}
+          <div class="flex-1 min-w-0"><div class="text-sm font-bold truncate">${esc(c.name)}</div><div class="text-[10px] text-gray-500">${c.wornOn ? `${fmtDateLabel(c.wornOn)} 穿過` : ''}</div></div>
+          <button onclick="washCloth('${id}')" class="text-xs font-bold bg-white rounded-full px-3 py-1.5 border border-amber-200">洗好了 ↩</button>
+        </div>`).join('')}</div>` : '<p class="text-xs text-gray-500 mt-1">空的 ✨</p>'}
+    </div>
+    ${Object.keys(state.outfitLog || {}).length ? `<div class="mt-4 bg-white rounded-3xl p-4 border border-gray-100"><div class="text-sm font-extrabold mb-2">📒 穿搭紀錄</div>
+      ${Object.entries(state.outfitLog).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7).map(([d, ids]) => `<div class="text-xs py-1.5 border-b border-gray-50"><b>${fmtDateLabel(d)}</b>　${Object.keys(ids).map(id => esc(state.wardrobe?.[id]?.name || '（已刪除）')).join('、')}</div>`).join('')}</div>` : ''}`;
+  hydratePhotos(el);
+}
+
+function toggleWear(id) {
+  state.wearSel ||= {};
+  if (state.wearSel[id]) delete state.wearSel[id]; else state.wearSel[id] = true;
+  renderWardrobe();
+}
+async function confirmWear() {
+  const ids = Object.keys(state.wearSel || {});
+  if (!ids.length) { toast('先勾選今天穿的衣服'); return; }
+  const today = tokyoDate(), upd = {};
+  ids.forEach(id => { upd[`wardrobe/${id}/status`] = 'dirty'; upd[`wardrobe/${id}/wornOn`] = today; upd[`outfitLog/${today}/${id}`] = true; });
+  await update(ref(db, `userdata/${state.user.uid}`), upd);
+  state.wearMode = false; state.wearSel = {};
+  toast(`👕 今天穿 ${ids.length} 件，已放進髒衣簍`);
+}
+async function washCloth(id) { await update(ref(db, `userdata/${state.user.uid}/wardrobe/${id}`), { status: 'closet' }); }
+async function washAll() {
+  const upd = {};
+  Object.entries(state.wardrobe || {}).forEach(([id, c]) => { if (c.status === 'dirty') upd[`${id}/status`] = 'closet'; });
+  await update(ref(db, `userdata/${state.user.uid}/wardrobe`), upd);
+  toast('全部放回衣櫃 ✨');
+}
+
+function openClothForm(id = null) {
+  const c = id ? { ...state.wardrobe[id] } : { name: '', type: '上衣', warmth: '中', status: 'closet' };
+  state.clothDraft = { id, ...c, photoData: null, removePhoto: false };
+  renderClothForm();
+}
+function renderClothForm() {
+  const d = state.clothDraft;
+  const chips = (key, opts) => `<div class="flex flex-wrap gap-1.5">${opts.map(o => `<button onclick="state.clothDraft.${key}='${o}'; renderClothForm()" class="px-3 py-1.5 rounded-full text-xs font-bold ${d[key] === o ? 'bg-inkDark text-white' : 'bg-gray-100 text-gray-600'}">${o}</button>`).join('')}</div>`;
+  const lab = (t, h) => `<div><div class="text-xs font-bold text-gray-500 mb-1.5">${t}</div>${h}</div>`;
+  const photo = d.photoData || (d.photo && !d.removePhoto ? state.photoCache[d.photo] : null);
+  openSheet(`${sheetHead(d.id ? '編輯衣物' : '新增衣物')}
+    <div class="space-y-4">
+      ${lab('名稱', `<input value="${esc(d.name)}" oninput="state.clothDraft.name=this.value" placeholder="例：白色針織衫" class="w-full bg-gray-50 rounded-xl px-3 py-2.5 text-sm border border-gray-100 outline-none focus:border-gray-400">`)}
+      ${lab('種類', chips('type', CLOTH_TYPES))}
+      ${lab('厚薄', chips('warmth', WARMTH))}
+      ${lab('照片', `${photo ? `<img src="${photo}" alt="衣物照片" class="w-full max-h-56 object-contain rounded-xl bg-gray-50">` : d.photo && !d.removePhoto ? `<button onclick="loadPhoto('${d.photo}').then(renderClothForm)" class="w-full bg-gray-50 rounded-xl py-3 text-xs font-bold text-gray-500">📷 載入照片</button>` : ''}
+        <label class="block mt-2 cursor-pointer"><input type="file" accept="image/*" capture="environment" class="hidden" onchange="draftPhoto(event, 'clothDraft', renderClothForm)"><div class="w-full border-2 border-dashed border-gray-200 rounded-xl py-3 text-center text-xs font-bold text-gray-500">📷 ${photo ? '換一張' : '拍照或選照片'}</div></label>`)}
+      <div class="flex gap-2">
+        ${d.id ? `<button onclick="deleteCloth('${d.id}')" class="px-4 bg-red-50 text-red-600 text-sm font-bold rounded-xl">刪除</button>` : ''}
+        <button onclick="saveCloth()" id="clothSaveBtn" class="flex-1 bg-inkDark text-white text-sm font-extrabold py-3.5 rounded-xl">儲存</button>
+      </div>
+    </div>`);
+}
+async function saveCloth() {
+  const d = state.clothDraft;
+  d.name = (d.name || '').trim();
+  if (!d.name) { toast('請輸入名稱'); return; }
+  if (await saveDraft('wardrobe', d, ['name', 'type', 'warmth', 'status', 'wornOn'], 'clothSaveBtn')) toast('已放進衣櫃');
+}
+async function deleteCloth(id) {
+  if (!confirm('刪除這件衣物？')) return;
+  await deletePhoto(state.wardrobe[id]?.photo);
+  await remove(ref(db, `userdata/${state.user.uid}/wardrobe/${id}`));
+  closeSheet();
+}
+
+// ---------------- 緊急資訊 ----------------
+// 電話來源：日本政府觀光局 JNTO、東京消防廳、外交部領事事務局、台北駐日經濟文化代表處（2026/12 查證）
+const EMERGENCY_CALLS = [
+  { n: '110', t: '警察', d: '被偷、被搶、事故、受到威脅（免費・24 小時）', c: 'bg-blue-600' },
+  { n: '119', t: '救護車・消防', d: '急病、重傷、火災（免費・24 小時，可要求英語／中文口譯）', c: 'bg-red-600' },
+  { n: '050-3816-2787', t: 'JNTO 旅客熱線', d: '中文可・24 小時：生病、災害、不知道怎麼辦都能問', c: 'bg-emerald-600' }
+];
+const EMERGENCY_GUIDES = [
+  { icon: '🚑', title: '生病或受傷', body: [
+    '有生命危險（昏倒、呼吸困難、大量出血）→ 直接打 119，說「救急です（きゅうきゅうです）」。',
+    '不確定要不要叫救護車 → 打 #7119（東京消防廳救急相談，24 小時，日語；打不通改撥 03-3212-2323），或先打 JNTO 熱線用中文問。',
+    '找會說中文／英文的醫院 → 東京都外國語醫療資訊 03-5285-8181（每天 9:00–20:00）。',
+    '看病要帶護照；保留收據和診斷書（診断書）才能申請保險理賠。'] },
+  { icon: '🚓', title: '被偷、遺失東西', body: [
+    '到最近的派出所（交番）報案，拿「遺失届／盗難届」的受理號碼，保險理賠會用到。',
+    '在車站或電車上遺失 → 先問站務員（駅員）或打該鐵路公司的遺失物中心。',
+    '信用卡被偷 → 立刻打發卡銀行的海外掛失電話。'] },
+  { icon: '🛂', title: '護照遺失', body: [
+    '先到「警察署」（不是派出所）報案，拿 A4 大小的「遺失證明」（只有報案號碼收據不行）。',
+    '帶遺失證明、照片和其他證件，到台北駐日經濟文化代表處（東京都港區白金台 5-20-2）辦理返台用的入國證明書。',
+    '這份文件只能用來回台灣，不能去第三國。'] },
+  { icon: '🌏', title: '地震・災害', body: [
+    '搖晃時：保護頭部，躲到桌子下，遠離窗戶和高處物品；不要急著往外跑。',
+    '搖完後：聽從車站、飯店工作人員指示；不要搭電梯；確認逃生路線。',
+    '下載 JNTO 官方「Safety tips」App：有中文的地震、海嘯、氣象警報推播。',
+    '最新災情看 NHK WORLD-JAPAN（nhk.jp/world），電車停駛時打 JNTO 熱線問替代方案。'] },
+  { icon: '📄', title: '保險理賠出問題', body: [
+    '先打保險公司的「海外 24 小時急難救助專線」（填在下方「我的緊急卡」），讓他們安排醫院和付款方式。',
+    '要保留：醫療收據、診斷書、報案證明、交通延誤證明（遅延証明書，車站可以拿）。',
+    '購物或服務糾紛 → 訪日觀光客消費者熱線 03-5449-0906（平日 10:00–16:00）。'] },
+  { icon: '🇹🇼', title: '台灣駐日代表處（急難救助）', body: [
+    '只限危及生命、人身安全的急難（被逮捕、重大犯罪受害、緊急就醫）。',
+    '上班時間：03-3280-7811（內線 4）；夜間：03-3280-7917',
+    '急難手機（日本境內撥）：080-1009-7179、080-1009-7436',
+    '外交部緊急聯絡中心：+886-800-085-095（國際電話，需付費）；日本可免付費撥 001-010-800-0885-0885（KDDI）'] }
+];
+const EMERGENCY_CARDS = [
+  { zh: '救命！請幫幫我', jp: '助けてください！', romaji: 'Tasukete kudasai!' },
+  { zh: '請幫我叫救護車', jp: '救急車を呼んでください', romaji: 'Kyūkyūsha o yonde kudasai' },
+  { zh: '請幫我叫警察', jp: '警察を呼んでください', romaji: 'Keisatsu o yonde kudasai' },
+  { zh: '我身體不舒服', jp: '気分が悪いです', romaji: 'Kibun ga warui desu' },
+  { zh: '這裡很痛', jp: 'ここが痛いです', romaji: 'Koko ga itai desu' },
+  { zh: '我對這個過敏', jp: 'これにアレルギーがあります', romaji: 'Kore ni arerugī ga arimasu' },
+  { zh: '請帶我去醫院', jp: '病院に連れて行ってください', romaji: 'Byōin ni tsurete itte kudasai' },
+  { zh: '我的錢包／護照不見了', jp: '財布／パスポートをなくしました', romaji: 'Saifu / pasupōto o nakushimashita' },
+  { zh: '我迷路了', jp: '道に迷いました', romaji: 'Michi ni mayoimashita' },
+  { zh: '有會說中文或英文的人嗎？', jp: '中国語か英語が話せる人はいますか？', romaji: 'Chūgokugo ka eigo ga hanaseru hito wa imasu ka?' },
+  { zh: '避難所在哪裡？', jp: '避難所はどこですか？', romaji: 'Hinanjo wa doko desu ka?' },
+  { zh: '我是台灣人，請聯絡台灣代表處', jp: '台湾人です。台北駐日経済文化代表処に連絡してください', romaji: 'Taiwanjin desu. Taipei chūnichi keizai bunka daihyōsho ni renraku shite kudasai' }
+];
+
+function renderEmergency() {
+  const p = state.profile || {};
+  $('emergencyBody').innerHTML = `
+    <div class="space-y-2">
+      ${EMERGENCY_CALLS.map(c => `<a href="tel:${c.n.replace(/-/g, '')}" class="flex items-center gap-3 ${c.c} text-white rounded-2xl px-4 py-3.5 active:scale-[0.99] transition">
+        <span class="text-2xl font-extrabold w-[7.5rem] shrink-0 tracking-tight ${c.n.length > 4 ? 'text-base' : ''}">${c.n}</span>
+        <span class="min-w-0"><span class="block text-sm font-extrabold">📞 ${c.t}</span><span class="block text-[11px] text-white/85">${c.d}</span></span></a>`).join('')}
+    </div>
+
+    <button onclick="showMyEmergencyCard()" class="w-full mt-3 bg-white border-2 border-red-200 rounded-2xl px-4 py-3 text-left flex items-center gap-3">
+      <span class="text-2xl">🪪</span><span class="flex-1"><span class="block text-sm font-extrabold">出示我的緊急卡（日文）</span><span class="block text-[11px] text-gray-500">姓名、血型、過敏、住宿、保險、緊急聯絡人</span></span><span class="text-gray-400">›</span></button>
+
+    <div class="mt-5 text-xs font-bold text-gray-400 px-1 mb-2">遇到狀況怎麼辦</div>
+    <div class="bg-white rounded-3xl divide-y divide-gray-50 border border-gray-100 overflow-hidden">
+      ${EMERGENCY_GUIDES.map((g, i) => `<details class="group" ${state.emgOpen === i ? 'open' : ''} ontoggle="if(this.open) state.emgOpen=${i}">
+        <summary class="flex items-center gap-3 px-4 py-3.5 cursor-pointer list-none"><span class="text-xl">${g.icon}</span><span class="flex-1 text-sm font-bold">${g.title}</span><span class="text-gray-300 group-open:rotate-90 transition">›</span></summary>
+        <ul class="px-4 pb-4 pl-12 space-y-2 text-[13px] leading-relaxed text-gray-700 list-disc">${g.body.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
+      </details>`).join('')}
+    </div>
+
+    <div class="mt-5 text-xs font-bold text-gray-400 px-1 mb-2">緊急日文字卡（點一下全螢幕給對方看）</div>
+    <div class="grid grid-cols-2 gap-2">
+      ${EMERGENCY_CARDS.map((c, i) => `<button onclick="openEmergencyCard(${i})" class="bg-white rounded-2xl p-3 text-left border border-gray-100 active:scale-[0.98] transition"><div class="text-[13px] font-bold">${esc(c.zh)}</div><div class="text-[11px] text-gray-400 mt-0.5 truncate">${esc(c.jp)}</div></button>`).join('')}
+    </div>
+
+    <div class="mt-5 bg-white rounded-3xl p-4 border border-gray-100">
+      <div class="flex items-center justify-between"><div class="text-sm font-extrabold">🪪 我的緊急資料</div><button onclick="openProfileForm()" class="text-xs font-bold text-[#1A73E8]">${p.nameRoman ? '編輯' : '填寫'}</button></div>
+      ${p.nameRoman ? `<div class="mt-2 text-xs text-gray-600 space-y-1">
+        <div>保險：${esc(p.insurer || '—')}　${p.insurerPhone ? `<a class="text-[#1A73E8] font-bold" href="tel:${esc(p.insurerPhone.replace(/[^\d+]/g, ''))}">📞 ${esc(p.insurerPhone)}</a>` : ''}</div>
+        <div>保單號碼：${esc(p.policyNo || '—')}</div></div>` : `<p class="text-xs text-gray-500 mt-1">出發前先填好：保險公司的海外急難電話、保單號碼、住宿地址。只有你自己看得到。</p>`}
+    </div>
+    <p class="text-[11px] text-gray-400 mt-4 leading-relaxed">電話號碼查證來源：日本政府觀光局（JNTO）、東京消防廳、外交部領事事務局、台北駐日經濟文化代表處，2026 年 12 月確認。建議出發前把這頁截圖存起來，沒網路也能看。</p>`;
+}
+
+function openEmergencyCard(i) {
+  const c = EMERGENCY_CARDS[i];
+  state.activeJpCard = c;
+  $('jpFullZh').textContent = c.zh; $('jpFullText').textContent = c.jp; $('jpFullRomaji').textContent = c.romaji;
+  $('jpFullscreenModal').classList.remove('hidden');
+}
+
+function showMyEmergencyCard() {
+  const p = state.profile || {};
+  if (!p.nameRoman) { openProfileForm(); toast('先填寫你的緊急資料'); return; }
+  const lines = [
+    `氏名：${p.nameRoman}`,
+    p.blood && `血液型：${p.blood}型`,
+    p.allergy && `アレルギー：${p.allergy}`,
+    p.meds && `持病・服用薬：${p.meds}`,
+    p.hotel && `宿泊先：${p.hotel}`,
+    p.insurer && `海外旅行保険：${p.insurer}${p.policyNo ? `（${p.policyNo}）` : ''}${p.insurerPhone ? ` ☎ ${p.insurerPhone}` : ''}`,
+    p.contact && `緊急連絡先：${p.contact}`
+  ].filter(Boolean);
+  state.activeJpCard = { jp: `台湾からの旅行者です。${p.allergy ? `アレルギーがあります：${p.allergy}。` : ''}` };
+  $('jpFullZh').textContent = '🪪 緊急情報カード／我的緊急卡';
+  $('jpFullText').innerHTML = `<div class="text-xl sm:text-2xl leading-relaxed text-left font-bold">台湾からの旅行者です<br>${lines.map(esc).join('<br>')}</div>`;
+  $('jpFullRomaji').textContent = '';
+  $('jpFullscreenModal').classList.remove('hidden');
+}
+
+function openProfileForm() {
+  const p = state.profile || {};
+  const f = (k, label, ph) => `<div><div class="text-xs font-bold text-gray-500 mb-1.5">${label}</div><input id="pf_${k}" value="${esc(p[k] || '')}" placeholder="${ph}" class="w-full bg-gray-50 rounded-xl px-3 py-2.5 text-sm border border-gray-100 outline-none focus:border-gray-400"></div>`;
+  openSheet(`${sheetHead('我的緊急資料')}
+    <p class="text-xs text-gray-500 -mt-2 mb-4">只存在你自己的帳號，主控者和旅伴都看不到。緊急卡會用日文顯示給醫護或警察看。</p>
+    <div class="space-y-3">
+      ${f('nameRoman', '姓名（護照英文拼音）', '例：WANG XIAO-MING')}
+      <div class="grid grid-cols-2 gap-2">${f('blood', '血型', '例：O')}${f('allergy', '過敏（建議寫日文）', '例：エビ、ペニシリン')}</div>
+      ${f('meds', '慢性病／正在吃的藥', '例：ぜんそく（可留空）')}
+      ${f('hotel', '住宿名稱與地址（日文）', '例：サンシャインシティプリンスホテル')}
+      ${f('insurer', '保險公司', '例：○○產險')}
+      <div class="grid grid-cols-2 gap-2">${f('policyNo', '保單號碼', '')}${f('insurerPhone', '海外急難救助電話', '例：+886-2-xxxx')}</div>
+      ${f('contact', '緊急聯絡人（姓名・電話）', '例：媽媽 +886-912-xxx-xxx')}
+      <button onclick="saveProfile()" class="w-full bg-inkDark text-white text-sm font-extrabold py-3.5 rounded-xl mt-2">儲存</button>
+    </div>`);
+}
+async function saveProfile() {
+  const keys = ['nameRoman', 'blood', 'allergy', 'meds', 'hotel', 'insurer', 'policyNo', 'insurerPhone', 'contact'];
+  const rec = {};
+  keys.forEach(k => { const v = $(`pf_${k}`).value.trim(); if (v) rec[k] = v.slice(0, 120); });
+  await set(ref(db, `userdata/${state.user.uid}/profile`), rec);
+  closeSheet(); toast('已儲存');
 }
 
 // ---------------- 小工具 ----------------
@@ -2358,7 +2981,10 @@ Object.assign(window, {
   setMapMode, enableCompass, focusPeer, toggleMemberMenu, blockMember, purgeRemoved, showScreen,
   closeSheet, openSpot, openRoute, openDayTransit, quickTransportExpense, openExpenseForm, expSet, expPhoto, loadPhoto,
   saveExpense, deleteExpense, aiEstimateFare, setExpFilter, showCatTip, moveCatTip, hideCatTip, exportCsv,
-  openSettingsSheet, saveSettings, addTodo, addSuggestedTodos, toggleTodo, deleteTodo, renderExpenseForm, $, fmtTwd
+  openSettingsSheet, saveSettings, addTodo, addSuggestedTodos, toggleTodo, deleteTodo, renderExpenseForm, $, fmtTwd,
+  state, copyText, setAiMode, clearAiPhoto, askGuide, aiToShopping, renderShopping, openShoppingForm, renderShoppingForm, draftPhoto,
+  saveShopping, deleteShopping, toggleBought, shopToExpense, renderWeather, renderWardrobe, toggleWear, confirmWear, washCloth, washAll,
+  openClothForm, renderClothForm, saveCloth, deleteCloth, openEmergencyCard, showMyEmergencyCard, openProfileForm, saveProfile
 });
 
 setInterval(() => { if (state.entered) { renderHeaderLoc(); if (state.currentTab === 'radar') renderRadar(); if (state.currentTab === 'home') renderHome(); } }, 30000);
