@@ -18,7 +18,7 @@
     };
   </script>
   <style>
-    body { background:#E2E8F0; color:#121417; font-family:'Inter','Noto Sans TC',sans-serif; -webkit-tap-highlight-color:transparent; }
+    body { background:#EEF1F4; color:#121417; font-family:'Inter','Noto Sans TC',sans-serif; -webkit-tap-highlight-color:transparent; }
     .no-scrollbar::-webkit-scrollbar { display:none; }
     .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
     .maplibregl-map { font-family:'Inter','Noto Sans TC',sans-serif; }
@@ -38,7 +38,7 @@
   </style>
 </head>
 <body class="min-h-screen flex justify-center">
-<div class="w-full max-w-[480px] bg-bgSoft min-h-screen flex flex-col shadow-2xl relative overflow-x-hidden border-x border-gray-300">
+<div class="w-full max-w-[480px] bg-[#F7F8FA] min-h-screen flex flex-col shadow-2xl relative overflow-x-hidden border-x border-gray-300">
 
   <!-- ================= 載入中 ================= -->
   <section id="screen-loading" class="flex-1 flex items-center justify-center p-8 text-center">
@@ -91,52 +91,78 @@
 
   <!-- ================= 主程式 ================= -->
   <div id="screen-app" class="hidden flex-1 flex flex-col">
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-200 px-3.5 py-2.5 space-y-2">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span class="bg-inkDark text-white text-xs font-extrabold px-2 py-0.5 rounded-md shrink-0">TYO</span>
-          <h1 class="text-sm font-extrabold truncate">Tokyo Transit Guard</h1>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span id="connChip" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">連線中…</span>
-          <span id="roleChip" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">👑 主控者</span>
-        </div>
-      </div>
-      <div class="flex items-center justify-between gap-2">
-        <button onclick="openLocationModal()" class="flex-1 min-w-0 bg-bgSoft border border-gray-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-left">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1 text-[10px] font-bold text-gray-500">
-              <span id="gpsDot" class="w-2 h-2 rounded-full bg-jrGreen inline-block"></span>
-              <span id="gpsModeLabel">模擬定位</span>
-            </div>
-            <div id="currentLocText" class="text-xs font-extrabold truncate mt-0.5">📍</div>
-          </div>
-          <span class="text-[11px] font-bold text-metroBlue shrink-0 bg-white px-2 py-0.5 rounded-lg border border-gray-200">切換 ▾</span>
-        </button>
-        <button onclick="switchTab('radar')" class="shrink-0 bg-inkDark text-white rounded-xl px-3 py-1.5 text-right active:scale-95 transition">
-          <div id="headerNearestName" class="text-[10px] text-gray-300 font-semibold">旅伴</div>
-          <div id="headerDistBadge" class="text-xs font-extrabold text-jrGreen mt-0.5">--</div>
-        </button>
-      </div>
+    <header class="sticky top-0 z-30 bg-[#F7F8FA]/90 backdrop-blur px-4 py-2.5 flex items-center gap-2">
+      <button onclick="openLocationModal()" class="flex-1 min-w-0 flex items-center gap-2 text-left">
+        <span id="gpsDot" class="w-2 h-2 rounded-full bg-jrGreen inline-block shrink-0"></span>
+        <span class="min-w-0">
+          <span id="gpsModeLabel" class="block text-[10px] font-bold text-gray-400">模擬定位</span>
+          <span id="currentLocText" class="block text-[13px] font-bold truncate">📍</span>
+        </span>
+      </button>
+      <span id="roleChip" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 shrink-0">👑</span>
+      <span id="connChip" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 shrink-0">連線中</span>
+      <button onclick="switchTab('radar')" class="shrink-0 bg-white rounded-xl px-2.5 py-1 text-right border border-gray-100">
+        <div id="headerNearestName" class="text-[10px] text-gray-400 font-bold">旅伴</div>
+        <div id="headerDistBadge" class="text-xs font-extrabold text-[#1A73E8]">--</div>
+      </button>
     </header>
 
     <main class="flex-1 pb-24">
 
-      <!-- ===== 分頁：行程 ===== -->
-      <section id="tab-itinerary" class="p-3.5 space-y-3.5">
-        <div class="bg-white rounded-2xl p-3.5 border border-gray-200">
+      <!-- ===== 分頁：主畫面 ===== -->
+      <section id="tab-home" class="px-4 pt-2 pb-4 space-y-4">
+        <div id="homeHello"></div>
+        <div id="homeNext"></div>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="openExpenseForm()" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">💴</span><span class="text-[11px] font-bold">記一筆</span></button>
+          <button onclick="switchTab('ai'); setTimeout(()=>document.getElementById('signPhotoInput').click(), 200)" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">📷</span><span class="text-[11px] font-bold">拍照問 AI</span></button>
+          <button onclick="switchTab('ai'); setTimeout(()=>document.getElementById('jpCardSection').scrollIntoView({behavior:'smooth'}), 100)" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">🗣️</span><span class="text-[11px] font-bold">日文字卡</span></button>
+          <button onclick="switchTab('radar')" class="bg-white rounded-2xl py-3 flex flex-col items-center gap-1 border border-gray-100 active:scale-95 transition"><span class="text-2xl">📡</span><span class="text-[11px] font-bold">找旅伴</span></button>
+        </div>
+        <div id="homeAlerts" class="space-y-2"></div>
+        <div class="bg-white rounded-3xl p-4 border border-gray-100">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-extrabold">臨時想去別的地方？從目前位置算車班</span>
-            <span class="text-[10px] font-bold bg-green-50 text-jrGreen px-2 py-0.5 rounded-full border border-green-200">防搭錯車</span>
+            <h3 class="text-base font-extrabold">待辦事項</h3>
+            <span id="todoCount" class="text-xs text-gray-400 font-bold"></span>
           </div>
           <div class="flex gap-2">
-            <input id="customDestInput" type="text" placeholder="輸入車站或景點（如：神田神社）" class="flex-1 bg-bgSoft text-sm rounded-xl px-3 py-2.5 border border-gray-200 outline-none focus:border-inkDark" />
-            <button onclick="searchCustomDestination()" class="bg-inkDark text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shrink-0">算路線</button>
+            <input id="todoInput" maxlength="100" placeholder="新增待辦…" onkeydown="if(event.key==='Enter')addTodo()" class="flex-1 bg-gray-50 rounded-xl px-3 py-2.5 text-sm border border-gray-100 outline-none focus:border-gray-400" />
+            <button onclick="addTodo()" class="bg-inkDark text-white text-sm font-bold w-11 rounded-xl" aria-label="新增">＋</button>
           </div>
+          <div id="todoList" class="divide-y divide-gray-50 mt-1"></div>
         </div>
+      </section>
+
+      <!-- ===== 分頁：記帳 ===== -->
+      <section id="tab-expense" class="hidden px-4 pt-2 pb-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-extrabold">記帳</h2>
+          <button onclick="openExpenseForm()" class="bg-inkDark text-white text-sm font-bold px-4 py-2 rounded-full">＋ 記一筆</button>
+        </div>
+        <div id="expFilters" class="flex gap-1.5 overflow-x-auto no-scrollbar mt-3 pb-0.5"></div>
+        <div class="bg-white rounded-3xl p-4 mt-3 border border-gray-100">
+          <div id="expChartBox" class="relative mx-auto w-56 h-56">
+            <div id="expDonut" class="w-full h-full"></div>
+            <div id="expTip" class="hidden absolute z-10 bg-white rounded-2xl shadow-xl border border-gray-100 px-3.5 py-3 min-w-[170px] pointer-events-none"></div>
+          </div>
+          <div id="expLegend" class="mt-2 divide-y divide-gray-50"></div>
+          <div id="expBudget" class="mt-3"></div>
+        </div>
+        <div id="expTaxFree" class="mt-3"></div>
+        <div id="expList"></div>
+      </section>
+
+      <!-- ===== 分頁：行程 ===== -->
+      <section id="tab-itinerary" class="hidden px-4 pt-2 pb-4">
         <div id="dayTabsRow" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
-        <div id="dayBannerBox" class="bg-white rounded-2xl p-3.5 border-l-4 border-jrGreen border border-gray-200"></div>
-        <div id="itineraryCardsContainer" class="space-y-3.5"></div>
+        <div id="dayHeader" class="mt-4"></div>
+        <div id="timeline" class="mt-4"></div>
+      </section>
+
+      <!-- ===== 分頁：其他 ===== -->
+      <section id="tab-more" class="hidden px-4 pt-2 pb-4">
+        <h2 class="text-xl font-extrabold mb-4">其他</h2>
+        <div id="moreList"></div>
       </section>
 
       <!-- ===== 分頁：雷達 ===== -->
@@ -176,7 +202,7 @@
 
         <div class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-extrabold">A. 📷 拍月台／指示牌辨識指路</h3>
+            <h3 class="text-base font-extrabold">📷 拍照問 AI</h3>
             <span class="text-[11px] font-bold bg-red-50 text-red-600 px-2 py-0.5 rounded">防搭錯車種</span>
           </div>
           <p class="text-xs text-gray-600 leading-relaxed">看不懂日文看板？拍一張電子看板、月台編號或售票機畫面，AI 用繁體中文告訴你往哪走、搭哪班車。</p>
@@ -194,7 +220,7 @@
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
-          <h3 class="text-base font-extrabold">B. 🗺️ 臨時改行程／問路線</h3>
+          <h3 class="text-base font-extrabold">🗺️ 問路線</h3>
           <textarea id="aiRouteQuestion" rows="2" placeholder="例如：我現在在吉祥寺，臨時想去神田神社，怎麼搭最不會轉錯車？" class="w-full bg-bgSoft rounded-xl p-3 text-sm border border-gray-200 outline-none focus:border-inkDark"></textarea>
           <button onclick="askAiRoute()" id="askAiRouteBtn" class="w-full bg-inkDark text-white text-sm font-extrabold py-3 rounded-xl active:scale-95 transition">詢問 AI 防呆轉乘路線</button>
           <div id="aiRouteOutput" class="hidden bg-bgSoft border border-gray-300 rounded-xl p-3.5 text-sm leading-relaxed whitespace-pre-line"></div>
@@ -202,7 +228,7 @@
 
         <div class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-extrabold">C. 🗣️ 日文溝通大字卡</h3>
+            <h3 id="jpCardSection" class="text-base font-extrabold">🗣️ 日文溝通大字卡</h3>
             <span class="text-[11px] font-bold text-gray-500">點字卡全螢幕</span>
           </div>
           <div class="flex gap-2">
@@ -215,6 +241,7 @@
 
       <!-- ===== 分頁：我的 ===== -->
       <section id="tab-me" class="hidden p-3.5 space-y-3.5">
+        <button onclick="switchTab('more')" class="text-sm font-bold text-gray-500">‹ 其他</button>
         <div class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
           <h3 class="text-base font-extrabold">👤 我的資料</h3>
           <div class="flex gap-2">
@@ -253,13 +280,14 @@
 
       <!-- ===== 分頁：主控台（只有主控者） ===== -->
       <section id="tab-admin" class="hidden p-3.5 space-y-3.5">
+        <button onclick="switchTab('more')" class="text-sm font-bold text-gray-500">‹ 其他</button>
 
-        <div class="bg-inkDark text-white rounded-2xl p-4 space-y-3">
+        <div class="bg-white rounded-2xl p-4 space-y-3 border border-gray-200">
           <h3 class="text-base font-extrabold">🔗 分享給旅伴</h3>
-          <p class="text-xs text-gray-300 leading-relaxed">旅伴打開網址、用 Google 登入就能加入，<strong>不需要邀請碼</strong>，網址也不會失效。不想讓某人使用時，到下方成員卡片的 ⋯ 選「封鎖」。</p>
-          <div class="bg-white/10 rounded-xl px-3 py-2 font-mono text-xs break-all" id="adminShareUrl"></div>
+          <p class="text-xs text-gray-500 leading-relaxed">旅伴打開網址、用 Google 登入就能加入，<strong>不需要邀請碼</strong>，網址也不會失效。不想讓某人使用時，到下方成員卡片的 ⋯ 選「封鎖」。</p>
+          <div class="bg-gray-50 rounded-xl px-3 py-2 font-mono text-xs break-all" id="adminShareUrl"></div>
           <button onclick="copyShareLink()" class="w-full bg-jrGreen text-inkDark text-xs font-extrabold py-3 rounded-xl">📋 複製網址傳 LINE</button>
-          <p class="text-[11px] text-gray-400 leading-relaxed">複製出來的網址結尾有 <code>?openExternalBrowser=1</code>，從 LINE 點開會自動用手機瀏覽器開啟（LINE 內建瀏覽器無法用 Google 登入）。</p>
+          <p class="text-[11px] text-gray-400 leading-relaxed">網址結尾有 <code>?openExternalBrowser=1</code>，從 LINE 點開會自動用手機瀏覽器開啟（LINE 內建瀏覽器無法用 Google 登入）。</p>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
@@ -336,7 +364,7 @@
       </section>
     </main>
 
-    <nav id="bottomNav" class="fixed bottom-0 w-full max-w-[480px] bg-white/95 backdrop-blur border-t border-gray-200 z-30 px-2 py-1.5 flex justify-around items-center"></nav>
+    <nav id="bottomNav" class="fixed bottom-0 w-full max-w-[480px] bg-white/95 backdrop-blur border-t border-gray-100 z-30 px-1 pt-1 pb-[max(6px,env(safe-area-inset-bottom))] flex justify-around items-center"></nav>
   </div>
 
   <!-- ===== 彈窗：位置 ===== -->
@@ -384,7 +412,12 @@
     <button onclick="playJpSpeech()" class="w-full bg-metroBlue text-white font-extrabold text-base py-4 rounded-2xl">🔊 播放日文語音</button>
   </div>
 
-  <div id="toastBanner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[60] bg-inkDark text-white text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center"></div>
+  <!-- ===== 底部抽屜（景點詳情、路線、記帳表單共用） ===== -->
+  <div id="sheet" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end justify-center" onclick="closeSheet(event)">
+    <div id="sheetBody" class="bg-white w-full max-w-[480px] rounded-t-3xl max-h-[90vh] overflow-y-auto px-5 pb-8 pt-3 shadow-2xl"></div>
+  </div>
+
+  <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[70] bg-inkDark text-white text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center"></div>
 </div>
 
 <script type="module">
@@ -433,12 +466,12 @@ const ITINERARY_DAYS = [
     note: '週日沒有上班族通勤潮，路線一路順向往東走，20:00 準時結束共同主線。',
     items: [
       { id: 'd1-1', time: '00:50 - 08:00', title: '羽田機場 T3 ➔ 池袋太陽城王子大飯店', badge: '抵達寄放行李', badgeStyle: 'bg-gray-100 text-gray-800', lat: 35.7289, lng: 139.7198,
-        route: '羽田 T3 搭「東京單軌電車」至濱松町站 ➔ 轉「JR 山手線（外回り・往東京/上野方向）」至池袋站（約 50 分鐘）。',
+        route: '羽田 T3 搭「東京單軌電車」至濱松町站 ➔ 轉「JR 山手線（内回り・往東京/上野方向）」至池袋站（約 50 分鐘）。',
         warning: '🚨 池袋站出口極多！出閘門後務必盯緊黃底黑字「東口 (East Exit)」及「35號出口（Sunshine 60 通）」，走錯西口會繞一大圈。',
         exit: '池袋站 東口 35 號出口（步行約 8 分鐘至飯店 1F 櫃檯免費寄放行李）',
         info: '00:50 落地羽田 T3，可在航廈休息或去泉天空之湯補眠至 05:00 首班車。抵達太陽城王子大飯店 1F 櫃檯可免費寄放大行李箱。', gmaps: 'Sunshine City Prince Hotel Tokyo' },
       { id: 'd1-2', time: '09:30 - 14:30', title: '澀谷（P5 怪盜團初期基地巡禮）', badge: 'P5 核心聖地', badgeStyle: 'bg-red-50 text-red-700', lat: 35.6580, lng: 139.7016,
-        route: '池袋站搭「JR 山手線（内回り・往新宿/澀谷方向）」直達澀谷站（約 16 分鐘，¥178）。',
+        route: '池袋站搭「JR 山手線（内回り・往新宿/澀谷方向）」直達澀谷站（約 16 分鐘）。',
         warning: '⚠️ 澀谷站都更施工中，部分高架天橋已拆除。請直接走「ハチ公改札（忠犬八公出口）」出站，打卡十字路口（吉田演說點）與地下連絡通道。',
         exit: '澀谷站 忠犬八公口（Hachiko Exit）',
         info: '朝聖《Persona 5》怪盜團初期基地原型、站前十字路口與澀谷地下街打工場景。午餐在澀谷吃挽肉と米、極味屋或地下街定食。', gmaps: 'Shibuya Crossing Tokyo' },
@@ -448,7 +481,7 @@ const ITINERARY_DAYS = [
         exit: '步行直達明治神宮南參道鳥居',
         info: '參拜東京市中心最大的森林神社明治神宮，順逛原宿竹下通與表參道下午茶。', gmaps: 'Meiji Jingu Tokyo' },
       { id: 'd1-4', time: '17:30 - 20:00', title: '淺草寺雷門 & 晴空塔夜景', badge: '共同主線收尾', badgeStyle: 'bg-blue-50 text-metroBlue', lat: 35.7148, lng: 139.7967,
-        route: '從「表參道站」搭東京 Metro 銀座線（橘色 G 線，往淺草方向）直達終點「淺草站」（約 30 分鐘，¥252）。',
+        route: '從「表參道站」搭東京 Metro 銀座線（橘色 G 線，往淺草方向）直達終點「淺草站」（約 30 分鐘）。',
         warning: '✅ 銀座線終點站就是「淺草站」，上車一路坐到底絕對不會坐過站！出站認明「1 號出口」即達雷門。',
         exit: '東京 Metro 銀座線 淺草站 1 號出口',
         info: '拍攝夜晚點燈雷門大燈籠，過吾妻橋遠眺晴空塔夜景，晚餐在淺草吃大黑家天丼或平價拉麵。20:00 準時結束共同行程。', gmaps: 'Senso-ji Kaminarimon Tokyo' }
@@ -457,8 +490,8 @@ const ITINERARY_DAYS = [
     note: '純度 100% P5 靈魂朝聖日！週一 09:30 後出發已過早高峰。特別注意三軒茶屋「絕對不能搭急行列車」。',
     items: [
       { id: 'd2-1', time: '09:30 - 13:30', title: '三軒茶屋（P5「四軒茶屋」原型）', badge: 'P5 靈魂聖地', badgeStyle: 'bg-red-50 text-red-700', lat: 35.6436, lng: 139.6713,
-        route: '池袋搭 JR 山手線至「澀谷站」➔ 轉「東急田園都市線（綠色 DT 線，往中央林間方向）」僅 2 站即達「三軒茶屋站」。',
-        warning: '🚨【超級防呆警告】① 東急田園都市線只搭「各駅停車（Local/普通車）」，急行與準急會直接過站不停！② 屋頂打擊練習場已「永久停業」，不用白跑一趟爬樓梯！',
+        route: '池袋搭 JR 山手線至「澀谷站」➔ 轉「東急田園都市線（綠色 DT 線，往中央林間方向）」僅 2 站即達「三軒茶屋站」，各停／急行都有停。',
+        warning: '🚨【超級防呆提醒】① 田園都市線的各停、準急、急行都有停三軒茶屋（只有 2 站），哪班先來搭哪班，但別坐過頭到二子玉川！② 屋頂打擊練習場已「永久停業」，不用白跑一趟爬樓梯！',
         exit: '三軒茶屋站 北口 B / 世田谷線出口',
         info: '朝聖盧布朗咖啡館原型「Snack New Marina」、世田谷線車站與澡堂「千代の湯」外觀（白天未開門僅拍外觀）。午餐在老式純喫茶吃黑咖哩＋手沖咖啡（僅收現金）。', gmaps: 'Sangenjaya Station Tokyo' },
       { id: 'd2-2', time: '14:00 - 17:45', title: '吉祥寺逛街（SUNROAD & 口琴橫丁）', badge: '終點站直達', badgeStyle: 'bg-blue-50 text-metroBlue', lat: 35.7031, lng: 139.5798,
@@ -495,7 +528,7 @@ const ITINERARY_DAYS = [
     note: '週三上野動物園正常開放（每週一休園）！下午從上野轉橘色中央線去井之頭公園散步。',
     items: [
       { id: 'd4-1', time: '09:30 - 13:30', title: '上野動物園 ＋ P5 美術館（國立西洋美術館）', badge: 'P5 美術館聖地', badgeStyle: 'bg-red-50 text-red-700', lat: 35.7154, lng: 139.7731,
-        route: '池袋站搭「JR 山手線（内回り・往東京/上野方向）」直達上野站（約 16 分鐘，¥178）。',
+        route: '池袋站搭「JR 山手線（外回り・往田端/上野方向）」直達上野站（約 17 分鐘）。',
         warning: '🚪 上野站非常大，出改札口請務必認明「公園改札（公園口 / Park Exit）」！走出來過斑馬線就是動物園與西洋美術館，走錯出口會繞遠路。',
         exit: 'JR 上野站 公園口（Park Exit）',
         info: '09:30 開園衝上野動物園（門票 ¥600），12:00 步行 3 分鐘至《P5》斑目美術館原型「國立西洋美術館」（常設展 ¥500）與「東京都美術館」。', gmaps: 'The National Museum of Western Art Tokyo' },
@@ -514,12 +547,12 @@ const ITINERARY_DAYS = [
         exit: 'JR 上野站 公園口 穿過上野公園步行 10 分鐘',
         info: '欣賞日本國寶武士刀劍、戰國盔甲與浮世繪，充滿《P5》殿堂寶物庫氛圍（門票 ¥1,000）。午餐在上野公園內咖啡廳或車站周邊解決。', gmaps: 'Tokyo National Museum' },
       { id: 'd5-2', time: '14:00 - 16:30', title: '六義園（吹上茶屋現刷抹茶）', badge: '湖畔庭園放空', badgeStyle: 'bg-green-50 text-jrGreen', lat: 35.7331, lng: 139.7464,
-        route: '上野站搭「JR 山手線（外回り・往池袋方向）」至「駒込站」（僅 4 站 10 分鐘，¥167），南口步行 7 分鐘入園。',
+        route: '上野站搭「JR 山手線（内回り・往池袋方向）」至「駒込站」（5 站約 10 分鐘），南口步行 7 分鐘入園。',
         warning: '⏰ 湖畔「吹上茶屋」最後點餐時間為 16:30，且駒込離池袋只有 3 站（約 7 分鐘），最晚 16:45 離園回飯店拿行李時間最從容！',
         exit: 'JR 駒込站 南口（步行 7 分鐘至正門）',
         info: '江戶時代代表性迴游式庭園（門票 ¥300），在湖畔吹上茶屋點現刷宇治抹茶配和菓子（約 ¥900），坐著休息整理照片或用平板速寫。', gmaps: 'Rikugien Gardens Tokyo' },
       { id: 'd5-3', time: '17:15 - 22:05', title: '池袋領行李 ➔ 日暮里轉 Skyliner ➔ 成田 T1', badge: '返台航班 MM627', badgeStyle: 'bg-amber-100 text-amber-900', lat: 35.7647, lng: 140.3863,
-        route: '17:45 池袋搭 JR 山手線（外回り）至「日暮里站」（12 分鐘）➔ 站內轉乘「京成電鐵 Skyliner 對號座」（36 分鐘，¥2,580）直達成田機場第 1 航廈（18:50 抵達）。',
+        route: '17:45 池袋搭 JR 山手線（外回り）至「日暮里站」（12 分鐘）➔ 站內轉乘「京成電鐵 Skyliner 對號座」（36 分鐘）直達成田機場第 1 航廈（18:50 抵達）。',
         warning: '🚨【返台兩大防呆重點】① 樂桃 MM627 在「成田第 1 航廈 (T1)」，請坐到終點站「成田空港駅」下車（千萬別在機場第 2 航廈提前下車！）。② 若遇 JR 山手線人身事故停駛，立刻出站攔計程車直奔日暮里站（約 20 分鐘）。',
         exit: '日暮里站 京成線轉乘口（全程有電梯）➔ 成田機場第 1 航廈站',
         info: '17:15 回太陽城王子拿大行李箱，18:50 抵達成田 T1 報到掛行李（距離 22:05 起飛整整預留 3 小時），晚餐在 T1 4F 美食街把日圓零錢花光！', gmaps: 'Narita International Airport Terminal 1' }
@@ -542,10 +575,10 @@ const state = {
   myLoc: { ...TOKYO_PRESETS[0], label: TOKYO_PRESETS[0].name, sim: true, acc: null },
   locMode: localStorage.getItem('tg_locmode') || 'sim',
   sharing: localStorage.getItem('tg_sharing') !== 'off',
-  selectedDay: pickDefaultDay(),
+  selectedDay: null, expenses: {}, todos: {}, settings: {}, rate: 0.21, rateLive: false, photoCache: {}, expFilter: 'all', expDraft: null,
   jpCards: [...PRESET_JP_CARDS], activeJpCard: PRESET_JP_CARDS[0], pendingCustomDest: '',
   logs: [], workerStatus: null, lastFix: null, gpsError: null, aiUsage: '',
-  unsubs: [], joining: false, currentTab: 'itinerary'
+  unsubs: [], joining: false, currentTab: 'home'
 };
 
 const $ = id => document.getElementById(id);
@@ -697,13 +730,21 @@ function enterApp() {
   showScreen('app');
   $('roleChip').classList.toggle('hidden', !state.isAdmin);
   renderNav();
-  renderDayTabs(); renderItineraryCards(); renderPresetLocations(); renderJpCards();
+  state.selectedDay = pickDefaultDay();
+  renderPresetLocations(); renderJpCards();
+  ['home', 'expense', 'itinerary', 'radar', 'ai', 'more', 'me', 'admin'].forEach(t => $(`tab-${t}`).classList.toggle('hidden', t !== state.currentTab));
   $('meSharing').checked = state.sharing;
 
   const sub = (path, fn) => state.unsubs.push(onValue(ref(db, path), s => fn(s.val()), e => log('error', `讀取 ${path} 失敗：${e.message}`)));
   sub('config', v => { state.config = { ...DEFAULT_CONFIG, ...(v || {}) }; renderAiBadge(); if (state.isAdmin) fillAdminConfig(); });
   sub('members', v => { state.members = v || {}; updateAll(); });
   sub('locations', v => { state.locations = v || {}; updateAll(); });
+  // 個人資料（只有自己讀得到）
+  sub(`userdata/${uid}/expenses`, v => { state.expenses = v || {}; renderExpenses(); renderHome(); renderItinerary(); });
+  sub(`userdata/${uid}/todos`, v => { state.todos = v || {}; renderTodos(); });
+  sub(`userdata/${uid}/settings`, v => { state.settings = v || {}; if (state.settings.rate) state.rate = +state.settings.rate; renderExpenses(); });
+  loadRate();
+  renderItinerary(); renderHome(); renderMore(); renderExpenses();
   sub(`members/${uid}`, v => {
     if (v) { $('meName').value = v.name || ''; return; }
     if (!state.isAdmin && state.entered) { log('info', '已被移出群組'); teardown(); showKicked(); }
@@ -904,20 +945,26 @@ async function showKicked() {
 }
 function showSetup(html) { $('setupMsg').innerHTML = html; showScreen('setup'); }
 
+const NAV_TABS = [['home', '🏠', '主畫面'], ['expense', '💴', '記帳'], ['itinerary', '🗓️', '行程'], ['radar', '📡', '定位'], ['ai', '🤖', 'AI'], ['more', '☰', '其他']];
+const TAB_PARENT = { me: 'more', admin: 'more' };
 function renderNav() {
-  const tabs = [['itinerary', '📅', '行程'], ['radar', '📡', '雷達'], ['ai', '🤖', 'AI'], ['me', '👤', '我的']];
-  if (state.isAdmin) tabs.push(['admin', '👑', '主控台']);
-  $('bottomNav').innerHTML = tabs.map(([id, icon, label]) => `
-    <button onclick="switchTab('${id}')" id="nav-${id}" class="flex-1 flex flex-col items-center py-1.5 rounded-xl ${id === state.currentTab ? 'text-inkDark font-extrabold bg-gray-100' : 'text-gray-400 font-semibold'}">
-      <span class="text-lg leading-none">${icon}</span><span class="text-[11px] mt-1">${label}</span>
-    </button>`).join('');
+  const active = TAB_PARENT[state.currentTab] || state.currentTab;
+  setHTML($('bottomNav'), NAV_TABS.map(([id, icon, label]) => `
+    <button onclick="switchTab('${id}')" class="flex-1 flex flex-col items-center py-1 rounded-xl ${id === active ? 'text-inkDark font-extrabold' : 'text-gray-400 font-semibold'}" ${id === active ? 'aria-current="page"' : ''}>
+      <span class="text-[20px] leading-none ${id === active ? '' : 'grayscale opacity-60'}">${icon}</span><span class="text-[10px] mt-1">${label}</span>
+      <span class="w-1 h-1 rounded-full mt-0.5 ${id === active ? 'bg-inkDark' : 'bg-transparent'}"></span>
+    </button>`).join(''));
 }
 
 function switchTab(tab) {
   if (tab === 'admin' && !state.isAdmin) return;
   state.currentTab = tab;
-  ['itinerary', 'radar', 'ai', 'me', 'admin'].forEach(t => $(`tab-${t}`).classList.toggle('hidden', t !== tab));
+  ['home', 'expense', 'itinerary', 'radar', 'ai', 'more', 'me', 'admin'].forEach(t => $(`tab-${t}`).classList.toggle('hidden', t !== tab));
   renderNav();
+  if (tab === 'home') renderHome();
+  if (tab === 'expense') renderExpenses();
+  if (tab === 'itinerary') renderItinerary();
+  if (tab === 'more') renderMore();
   if (tab === 'radar') setTimeout(renderRadar, 60);
   if (tab === 'me') renderMeGps();
   if (tab === 'admin') { renderAdmin(); renderLogs(); }
@@ -927,9 +974,9 @@ function switchTab(tab) {
 function updateAll() {
   if (!state.entered) return;
   renderHeaderLoc();
-  renderItineraryCards();
   renderRadar();
   renderMeGps();
+  if (state.currentTab === 'home') renderHome();
   if (state.isAdmin) renderAdmin();
 }
 
@@ -1440,50 +1487,6 @@ function renderLogs() {
 function clearLogs() { state.logs = []; renderLogs(); }
 function toggleRaw() { $('adminRaw').classList.toggle('hidden'); renderAdmin(); }
 
-// ---------------- 行程 ----------------
-function pickDefaultDay() {
-  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  return ITINERARY_DAYS.find(d => d.date === today)?.id || 'day1';
-}
-function renderDayTabs() {
-  $('dayTabsRow').innerHTML = ITINERARY_DAYS.map(d => `
-    <button onclick="selectDay('${d.id}')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold ${d.id === state.selectedDay ? 'bg-inkDark text-white' : 'bg-white text-gray-600 border border-gray-200'}">${d.tab}</button>`).join('');
-}
-function selectDay(id) { state.selectedDay = id; renderDayTabs(); renderItineraryCards(); }
-
-function renderItineraryCards() {
-  const day = ITINERARY_DAYS.find(d => d.id === state.selectedDay);
-  if (!day) return;
-  $('dayBannerBox').innerHTML = `<div class="text-sm font-extrabold">${day.title}</div><p class="text-xs text-gray-600 mt-1 leading-relaxed">${day.note}</p>`;
-  const origin = state.myLoc;
-  $('itineraryCardsContainer').innerHTML = day.items.map(item => {
-    const distM = haversine(origin.lat, origin.lng, item.lat, item.lng);
-    const distKm = (distM / 1000).toFixed(1);
-    const estMin = distM < 1200 ? Math.max(3, Math.round(distM / 75)) : Math.max(12, Math.round(distKm * 3.1 + 8));
-    const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${encodeURIComponent(item.gmaps)}&travelmode=transit`;
-    const prefix = distM < 1200 ? `🟢 你就在附近（約 ${Math.round(distM)}m），步行約 ${estMin} 分鐘` : `📍 從「${esc(origin.label)}」出發（直線 ${distKm} km｜粗估 ${estMin} 分鐘）：`;
-    return `
-      <article class="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-gray-500 bg-bgSoft px-2.5 py-1 rounded-lg border border-gray-200">${item.time}</span>
-          <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${item.badgeStyle}">${item.badge}</span>
-        </div>
-        <h3 class="text-base font-extrabold leading-snug">${item.title}</h3>
-        <div class="bg-bgSoft rounded-xl p-3 border border-gray-200 space-y-1.5">
-          <div class="text-[11px] font-extrabold text-metroBlue">${prefix}</div>
-          <div class="text-xs font-bold leading-relaxed">${item.route}</div>
-          <div class="text-[11px] font-bold text-gray-600 pt-1 border-t border-gray-200">🚪 出口指引：${item.exit}</div>
-        </div>
-        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs font-bold text-amber-950 leading-relaxed">${item.warning}</div>
-        <p class="text-xs text-gray-600 leading-relaxed">${item.info}</p>
-        <div class="grid grid-cols-2 gap-2 pt-1">
-          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="bg-inkDark text-white text-center text-xs font-extrabold py-3 rounded-xl">🗺️ Google Maps 導航</a>
-          <button onclick="askAiForSpot('${item.id}')" class="bg-blue-50 text-metroBlue border border-blue-200 text-xs font-extrabold py-3 rounded-xl">🤖 問 AI 怎麼走</button>
-        </div>
-      </article>`;
-  }).join('');
-}
-
 function askAiForSpot(spotId) {
   const target = ITINERARY_DAYS.flatMap(d => d.items).find(i => i.id === spotId);
   if (!target) return;
@@ -1534,7 +1537,7 @@ async function callAi(prompt, image = null, mime = 'image/jpeg') {
   return r.text;
 }
 
-function shrinkImage(file, max = 1600) {
+function shrinkImage(file, max = 1600, quality = 0.85) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
@@ -1544,7 +1547,7 @@ function shrinkImage(file, max = 1600) {
       c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/jpeg', 0.85));
+      resolve(c.toDataURL('image/jpeg', quality));
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('無法讀取照片')); };
     img.src = url;
@@ -1631,6 +1634,686 @@ function playJpSpeech() {
   u.lang = 'ja-JP'; u.rate = 0.9; speechSynthesis.speak(u);
 }
 
+// =====================================================================
+// 第一階段：主畫面＋待辦、行程時間軸＋乘車資訊、記帳＋圓餅圖、其他
+// =====================================================================
+
+// ---------------- 共用：底部抽屜 ----------------
+function openSheet(html) {
+  $('sheetBody').innerHTML = html;
+  $('sheet').classList.remove('hidden');
+  $('sheetBody').scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet(e) {
+  if (e && e.target !== $('sheet')) return;
+  $('sheet').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+function sheetHead(title, backFn = '') {
+  return `<div class="flex items-center gap-2 mb-4 sticky top-0 bg-white pt-1 pb-2 z-10">
+    ${backFn ? `<button onclick="${backFn}" class="w-9 h-9 rounded-full bg-gray-100 text-lg font-bold shrink-0" aria-label="返回">‹</button>` : ''}
+    <h3 class="flex-1 text-lg font-extrabold leading-tight">${title}</h3>
+    <button onclick="closeSheet()" class="w-9 h-9 rounded-full bg-gray-100 text-gray-500 font-bold shrink-0" aria-label="關閉">✕</button>
+  </div>`;
+}
+
+// ---------------- 時間（一律用東京時間） ----------------
+const tokyoNow = () => new Date(Date.now() + 9 * 3600e3);
+const tokyoDate = () => tokyoNow().toISOString().slice(0, 10);
+const tokyoTime = () => tokyoNow().toISOString().slice(11, 16);
+const TRIP_START = '2027-02-14', TRIP_END = '2027-02-18';
+const fmtYen = n => `¥${Math.round(n || 0).toLocaleString('en-US')}`;
+const fmtTwd = n => `NT$${Math.round((n || 0) * state.rate).toLocaleString('en-US')}`;
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const fmtDateLabel = d => { const x = new Date(d + 'T00:00:00Z'); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}（${WEEK[x.getUTCDay()]}）`; };
+
+// ---------------- 路線資料（模仿 Google Maps 的乘車步驟） ----------------
+// 車資為 IC 卡「約略」金額：JR 東日本 2026/3 漲價後粗估，實際以車站與 Google Maps 為準
+const LINES = {
+  yamanote: { name: 'JR 山手線', short: '山手', color: '#80C241' },
+  chuo: { name: 'JR 中央線快速', short: '中央', color: '#F15A22' },
+  ginza: { name: 'Metro 銀座線', short: 'G', color: '#F39700' },
+  dento: { name: '東急田園都市線', short: 'DT', color: '#20A288' },
+  inokashira: { name: '京王井之頭線', short: 'IN', color: '#7A3E98' },
+  keio: { name: '京王線', short: 'KO', color: '#DD0077' },
+  monorail: { name: '東京單軌電車', short: 'MO', color: '#1E6FBA' },
+  skyliner: { name: '京成 Skyliner', short: 'SL', color: '#0B3B8C' }
+};
+const W = (min, text) => ({ t: 'walk', min, text });
+const R = (line, from, to, dir, min, stops, note = '') => ({ t: 'rail', line, from, to, dir, min, stops, note });
+
+const TRANSIT = {
+  'd1-1': { from: '羽田機場 T3', fare: 870, steps: [R('monorail', '羽田機場第3航廈', '濱松町', '往濱松町', 13, '空港快速直達'), W(5, '站內轉乘 JR'), R('yamanote', '濱松町', '池袋', '内回り・往東京／上野', 32, '15 站'), W(8, '東口 35 號出口 → 飯店')] },
+  'd1-2': { from: '飯店', fare: 260, steps: [W(8, '飯店 → 池袋站東口'), R('yamanote', '池袋', '澀谷', '内回り・往新宿／澀谷', 16, '7 站'), W(2, 'ハチ公改札出站')] },
+  'd1-3': { from: '澀谷站', fare: 0, steps: [W(15, '沿表參道散步到明治神宮南參道')] },
+  'd1-4': { from: '明治神宮', fare: 260, steps: [W(10, '走到表參道站'), R('ginza', '表參道', '淺草', '往淺草（終點）', 30, '15 站'), W(2, '1 號出口 → 雷門')] },
+  'd2-1': { from: '飯店', fare: 410, steps: [W(8, '飯店 → 池袋站'), R('yamanote', '池袋', '澀谷', '内回り・往新宿／澀谷', 16, '7 站'), W(4, '轉乘田園都市線（地下）'), R('dento', '澀谷', '三軒茶屋', '往中央林間', 5, '2 站', '各停、準急、急行都有停')] },
+  'd2-2': { from: '三軒茶屋', fare: 360, steps: [R('dento', '三軒茶屋', '澀谷', '往澀谷', 5, '2 站'), W(6, '轉乘井之頭線（2F）'), R('inokashira', '澀谷', '吉祥寺', '往吉祥寺（終點）', 25, '急行 17 分')] },
+  'd2-3': { from: '吉祥寺站', fare: 0, steps: [W(3, '北口 → SOMETIME（B1F）')] },
+  'd3-1': { from: '飯店', fare: 570, steps: [W(8, '飯店 → 池袋站'), R('yamanote', '池袋', '新宿', '内回り・往新宿／澀谷', 9, '4 站'), W(5, '京王線西口改札'), R('keio', '新宿', '京王多摩中心', '往橋本（確認終點！）', 30, '準特急／急行'), W(5, '中央口 → 三麗鷗樂園')] },
+  'd3-2': { from: '三麗鷗樂園', fare: 570, steps: [W(5, '回京王多摩中心站'), R('keio', '京王多摩中心', '新宿', '往新宿', 30, '準特急／急行'), W(5, '轉乘 JR'), R('yamanote', '新宿', '池袋', '外回り・往池袋', 9, '4 站'), W(5, '東口 → 乙女路')] },
+  'd3-3': { from: '乙女路', fare: 0, steps: [W(3, '回飯店 1F')] },
+  'd4-1': { from: '飯店', fare: 260, steps: [W(8, '飯店 → 池袋站'), R('yamanote', '池袋', '上野', '外回り・往田端／上野', 17, '8 站'), W(2, '公園口出站')] },
+  'd4-2': { from: '上野', fare: 450, steps: [R('yamanote', '上野', '神田', '外回り・往東京', 5, '3 站'), W(3, '同站轉乘（月台 1・2）'), R('chuo', '神田', '吉祥寺', '往高尾／立川（橘色）', 25, '快速'), W(5, '南口（公園口）→ 七井橋')] },
+  'd5-1': { from: '飯店', fare: 260, steps: [W(8, '退房寄放行李 → 池袋站'), R('yamanote', '池袋', '上野', '外回り・往田端／上野', 17, '8 站'), W(10, '公園口 → 穿過上野公園')] },
+  'd5-2': { from: '博物館', fare: 210, steps: [W(10, '回上野站'), R('yamanote', '上野', '駒込', '内回り・往池袋', 10, '5 站'), W(7, '南口 → 六義園正門')] },
+  'd5-3': { from: '六義園', fare: 3010, steps: [W(7, '回駒込站'), R('yamanote', '駒込', '池袋', '内回り・往池袋', 7, '3 站'), W(25, '回飯店拿行李再回池袋站'), R('yamanote', '池袋', '日暮里', '外回り・往田端／上野', 12, '6 站'), W(5, '站內轉乘京成線（有電梯）'), R('skyliner', '日暮里', '成田機場第1航廈', '往成田空港（終點）', 36, '對號座')] }
+};
+// 每天收工回飯店（不屬於任何景點，但要算進當日交通）
+const DAY_RETURN = {
+  day1: { from: '淺草', to: '飯店', fare: 440, steps: [R('ginza', '淺草', '上野', '往澀谷', 5, '3 站'), W(5, '轉乘 JR'), R('yamanote', '上野', '池袋', '内回り・往池袋', 17, '8 站'), W(8, '東口 → 飯店')] },
+  day2: { from: '吉祥寺', to: '飯店', fare: 350, steps: [R('chuo', '吉祥寺', '新宿', '往東京（橘色！）', 15, '快速'), W(4, '轉乘山手線'), R('yamanote', '新宿', '池袋', '外回り・往池袋', 9, '4 站'), W(8, '東口 → 飯店')] },
+  day4: { from: '吉祥寺', to: '飯店', fare: 350, steps: [R('chuo', '吉祥寺', '新宿', '往東京（橘色！）', 15, '快速'), W(4, '轉乘山手線'), R('yamanote', '新宿', '池袋', '外回り・往池袋', 9, '4 站'), W(8, '東口 → 飯店')] }
+};
+const transitMin = tr => tr.steps.reduce((a, s) => a + s.min, 0);
+const transitSummary = tr => {
+  const rails = tr.steps.filter(s => s.t === 'rail');
+  if (!rails.length) return `🚶 步行 ${transitMin(tr)} 分`;
+  return rails.map(s => LINES[s.line].name).join(' → ');
+};
+
+// ---------------- 行程：時間軸 ----------------
+function pickDefaultDay() {
+  return ITINERARY_DAYS.find(d => d.date === tokyoDate())?.id || 'day1';
+}
+function selectDay(id) { state.selectedDay = id; renderItinerary(); }
+
+function railBadge(lineKey) {
+  const L = LINES[lineKey];
+  return `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-1.5 py-0.5 rounded-md text-white" style="background:${L.color}">${esc(L.name)}</span>`;
+}
+
+function renderItinerary() {
+  const day = ITINERARY_DAYS.find(d => d.id === state.selectedDay) || ITINERARY_DAYS[0];
+  setHTML($('dayTabsRow'), ITINERARY_DAYS.map(d => `
+    <button onclick="selectDay('${d.id}')" class="shrink-0 px-3.5 py-2 rounded-full text-xs font-bold transition ${d.id === day.id ? 'bg-inkDark text-white' : 'bg-white text-gray-500 border border-gray-200'}">
+      ${d.tab}${d.date === tokyoDate() ? ' · 今天' : ''}
+    </button>`).join(''));
+
+  // 今日交通摘要
+  const legs = day.items.map(it => ({ title: it.title, tr: TRANSIT[it.id], id: it.id })).filter(l => l.tr && l.tr.fare > 0);
+  const ret = DAY_RETURN[day.id];
+  const fareTotal = legs.reduce((a, l) => a + l.tr.fare, 0) + (ret?.fare || 0);
+  const legCount = legs.length + (ret ? 1 : 0);
+  const recorded = dayTransportRecords(day.date);
+  const spent = recorded.reduce((a, [, e]) => a + (+e.amount || 0), 0);
+
+  setHTML($('dayHeader'), `
+    <div class="text-[11px] font-bold text-gray-400">${fmtDateLabel(day.date)}</div>
+    <h2 class="text-lg font-extrabold leading-snug mt-0.5">${esc(day.title.replace(/^Day \d｜/, ''))}</h2>
+    <button onclick="openDayTransit('${day.id}')" class="mt-3 w-full flex items-center justify-between bg-[#F0F7FF] rounded-2xl px-4 py-3 text-left active:scale-[0.99] transition">
+      <div>
+        <div class="text-[11px] font-bold text-[#1A73E8]">🚃 今日乘車資訊</div>
+        <div class="text-sm font-extrabold mt-0.5">${legCount} 段・預估 約 ${fmtYen(fareTotal)}</div>
+        ${recorded.length ? `<div class="text-[11px] text-gray-500 mt-0.5">已記帳交通 ${fmtYen(spent)}</div>` : ''}
+      </div>
+      <span class="text-[#1A73E8] font-bold">›</span>
+    </button>`);
+
+  // 時間軸：景點＋中間的交通＋記帳的交通紀錄
+  const rows = [];
+  day.items.forEach((it, i) => {
+    const tr = TRANSIT[it.id];
+    if (tr) rows.push({ kind: 'transit', time: it.time.slice(0, 5), html: transitRow(it.id, tr) });
+    rows.push({ kind: 'spot', time: it.time.slice(0, 5), html: spotRow(it, i === day.items.length - 1 && !ret) });
+  });
+  if (ret) rows.push({ kind: 'transit', time: '99:99', html: transitRow(`ret-${day.id}`, ret, '收工回飯店') });
+  recorded.forEach(([id, e]) => rows.push({ kind: 'rec', time: e.time || '00:00', html: recordRow(id, e) }));
+  // 記帳紀錄依時間插進對應位置（景點／交通保持原順序）
+  const ordered = [];
+  const recs = rows.filter(r => r.kind === 'rec').sort((a, b) => a.time.localeCompare(b.time));
+  rows.filter(r => r.kind !== 'rec').forEach(r => {
+    while (recs.length && recs[0].time <= r.time) ordered.push(recs.shift());
+    ordered.push(r);
+  });
+  ordered.push(...recs);
+  setHTML($('timeline'), ordered.map(r => r.html).join(''));
+}
+
+function spotRow(it, last) {
+  return `
+  <div class="flex gap-3">
+    <div class="w-12 shrink-0 text-right pt-3">
+      <div class="text-sm font-extrabold">${it.time.slice(0, 5)}</div>
+      <div class="text-[10px] text-gray-400">${it.time.slice(8)}</div>
+    </div>
+    <div class="flex flex-col items-center shrink-0">
+      <div class="w-3.5 h-3.5 rounded-full bg-white border-[3px] border-inkDark mt-4"></div>
+      ${last ? '' : '<div class="w-0.5 flex-1 bg-gray-200"></div>'}
+    </div>
+    <button onclick="openSpot('${it.id}')" class="flex-1 min-w-0 text-left bg-white rounded-2xl p-3.5 my-1.5 border border-gray-100 shadow-[0_1px_2px_rgba(0,0,0,.04)] active:scale-[0.99] transition">
+      <div class="text-[15px] font-extrabold leading-snug">${esc(it.title)}</div>
+      <div class="text-[11px] text-gray-400 mt-1">${esc(it.badge)} ›</div>
+    </button>
+  </div>`;
+}
+
+function transitRow(key, tr, label = '') {
+  const rails = tr.steps.filter(s => s.t === 'rail');
+  return `
+  <div class="flex gap-3">
+    <div class="w-12 shrink-0"></div>
+    <div class="flex flex-col items-center shrink-0 w-3.5">
+      <div class="w-0.5 flex-1 ${rails.length ? '' : 'border-l-2 border-dotted border-gray-300 bg-transparent'}" style="${rails.length ? `background:${LINES[rails[0].line].color}` : ''}"></div>
+    </div>
+    <button onclick="openRoute('${key}')" class="flex-1 min-w-0 text-left py-1.5 active:opacity-60">
+      ${label ? `<div class="text-[11px] font-bold text-gray-500">${label}</div>` : ''}
+      <div class="flex flex-wrap items-center gap-1">
+        ${rails.length ? rails.map(s => railBadge(s.line)).join('<span class="text-gray-300 text-xs">›</span>') : '<span class="text-[11px] font-bold text-gray-500">🚶 步行</span>'}
+      </div>
+      <div class="text-[11px] text-gray-500 mt-1">${transitMin(tr)} 分${tr.fare ? `・約 ${fmtYen(tr.fare)}` : ''} <span class="text-[#1A73E8] font-bold">路線 ›</span></div>
+    </button>
+  </div>`;
+}
+
+function recordRow(id, e) {
+  return `
+  <div class="flex gap-3">
+    <div class="w-12 shrink-0 text-right text-[11px] text-gray-400 pt-2">${esc(e.time || '')}</div>
+    <div class="flex flex-col items-center shrink-0 w-3.5"><div class="w-0.5 flex-1 bg-gray-200"></div></div>
+    <button onclick="openExpenseForm('${id}')" class="flex-1 min-w-0 text-left my-1 bg-gray-50 border border-dashed border-gray-300 rounded-xl px-3 py-2">
+      <div class="text-[11px] font-bold text-gray-500">🧾 已記帳的交通</div>
+      <div class="text-xs font-bold">${esc(e.from || '')} → ${esc(e.to || '')}　${fmtYen(e.amount)}</div>
+    </button>
+  </div>`;
+}
+
+function dayTransportRecords(date) {
+  return Object.entries(state.expenses || {}).filter(([, e]) => e.cat === 'transport' && e.date === date && e.onItin !== false && (e.from || e.to));
+}
+
+function findTransit(key) {
+  if (key.startsWith('ret-')) { const r = DAY_RETURN[key.slice(4)]; return r ? { tr: r, title: `${r.from} → ${r.to}` } : null; }
+  const it = ITINERARY_DAYS.flatMap(d => d.items).find(i => i.id === key);
+  return it && TRANSIT[key] ? { tr: TRANSIT[key], title: `${TRANSIT[key].from} → ${it.title}`, it } : null;
+}
+
+function openSpot(id) {
+  const it = ITINERARY_DAYS.flatMap(d => d.items).find(i => i.id === id);
+  if (!it) return;
+  const tr = TRANSIT[id];
+  const gmaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(it.gmaps)}`;
+  openSheet(`${sheetHead(esc(it.title))}
+    <div class="flex items-center gap-2 text-xs text-gray-500 -mt-2 mb-4">
+      <span class="font-bold">🕘 ${esc(it.time)}</span>
+      <span class="px-2 py-0.5 rounded-full ${it.badgeStyle}">${esc(it.badge)}</span>
+    </div>
+    <p class="text-sm leading-relaxed text-gray-700">${esc(it.info)}</p>
+    <div class="mt-4 space-y-2">
+      <div class="flex gap-2 text-sm"><span class="shrink-0">🚪</span><span><b>出口</b>　${esc(it.exit)}</span></div>
+      <div class="bg-amber-50 rounded-xl p-3 text-[13px] leading-relaxed text-amber-950">${esc(it.warning)}</div>
+    </div>
+    <div class="grid grid-cols-3 gap-2 mt-5">
+      ${tr ? `<button onclick="openRoute('${id}', 'openSpot(\\'${id}\\')')" class="bg-[#1A73E8] text-white text-xs font-bold py-3 rounded-xl">🚃 交通方式</button>` : '<div></div>'}
+      <a href="${gmaps}" target="_blank" rel="noopener" class="bg-gray-100 text-center text-xs font-bold py-3 rounded-xl">🗺️ 地圖</a>
+      <button onclick="closeSheet(); askAiForSpot('${id}')" class="bg-gray-100 text-xs font-bold py-3 rounded-xl">🤖 問 AI</button>
+    </div>`);
+}
+
+// Google Maps 風格的乘車步驟
+function openRoute(key, backFn = '') {
+  const f = findTransit(key);
+  if (!f) return;
+  const { tr } = f;
+  const dest = f.it?.gmaps || '';
+  const gm = dest ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=transit` : '';
+  const steps = tr.steps.map((s, i) => {
+    if (s.t === 'walk') return `
+      <div class="flex gap-3">
+        <div class="w-8 flex flex-col items-center"><div class="flex-1 border-l-[3px] border-dotted border-gray-300"></div></div>
+        <div class="py-2.5 text-[13px] text-gray-500">🚶 步行 ${s.min} 分・${esc(s.text)}</div>
+      </div>`;
+    const L = LINES[s.line];
+    return `
+      <div class="flex gap-3">
+        <div class="w-8 flex flex-col items-center">
+          <div class="w-4 h-4 rounded-full bg-white border-[3px]" style="border-color:${L.color}"></div>
+          <div class="w-1.5 flex-1" style="background:${L.color}"></div>
+          <div class="w-4 h-4 rounded-full bg-white border-[3px]" style="border-color:${L.color}"></div>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5 gap-2">
+          <div class="text-[15px] font-extrabold leading-4">${esc(s.from)}</div>
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">${railBadge(s.line)}<span class="text-xs font-bold">${esc(s.dir)}</span></div>
+            <div class="text-xs text-gray-500">${s.min} 分・${esc(s.stops)}${s.note ? `・${esc(s.note)}` : ''}</div>
+          </div>
+          <div class="text-[15px] font-extrabold leading-4">${esc(s.to)}</div>
+        </div>
+      </div>`;
+  }).join('');
+  openSheet(`${sheetHead(esc(f.title), backFn)}
+    <div class="flex items-end justify-between -mt-2 mb-4">
+      <div><span class="text-2xl font-extrabold">${transitMin(tr)}</span><span class="text-sm font-bold"> 分</span></div>
+      <div class="text-right"><div class="text-lg font-extrabold">${tr.fare ? `約 ${fmtYen(tr.fare)}` : '免費'}</div><div class="text-[10px] text-gray-400">IC 卡估算・以現場為準</div></div>
+    </div>
+    <div class="bg-gray-50 rounded-2xl p-4">${steps}</div>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      ${gm ? `<a href="${gm}" target="_blank" rel="noopener" class="bg-[#1A73E8] text-white text-center text-xs font-bold py-3 rounded-xl">🗺️ Google Maps 即時路線</a>` : '<div></div>'}
+      <button onclick="quickTransportExpense('${key}')" class="bg-gray-100 text-xs font-bold py-3 rounded-xl">🧾 記這段車資</button>
+    </div>`);
+}
+
+function openDayTransit(dayId) {
+  const day = ITINERARY_DAYS.find(d => d.id === dayId);
+  const legs = day.items.filter(it => TRANSIT[it.id]?.fare > 0).map(it => ({ key: it.id, title: it.title, tr: TRANSIT[it.id] }));
+  if (DAY_RETURN[dayId]) legs.push({ key: `ret-${dayId}`, title: '收工回飯店', tr: DAY_RETURN[dayId] });
+  const total = legs.reduce((a, l) => a + l.tr.fare, 0);
+  const recorded = dayTransportRecords(day.date);
+  openSheet(`${sheetHead(`${fmtDateLabel(day.date)} 乘車資訊`)}
+    <div class="bg-[#F0F7FF] rounded-2xl p-4 -mt-2 mb-4 flex items-center justify-between">
+      <div class="text-sm font-bold text-gray-600">${legs.length} 段電車</div>
+      <div class="text-right"><div class="text-xl font-extrabold">約 ${fmtYen(total)}</div><div class="text-[11px] text-gray-500">≈ ${fmtTwd(total)}</div></div>
+    </div>
+    <div class="space-y-2">
+      ${legs.map(l => `
+        <button onclick="openRoute('${l.key}', 'openDayTransit(\\'${dayId}\\')')" class="w-full text-left bg-white border border-gray-100 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold truncate">→ ${esc(l.title)}</div>
+            <div class="flex flex-wrap gap-1 mt-1.5">${l.tr.steps.filter(s => s.t === 'rail').map(s => railBadge(s.line)).join('')}</div>
+          </div>
+          <div class="text-right shrink-0"><div class="text-sm font-extrabold">約 ${fmtYen(l.tr.fare)}</div><div class="text-[11px] text-gray-400">${transitMin(l.tr)} 分 ›</div></div>
+        </button>`).join('')}
+    </div>
+    ${recorded.length ? `<div class="mt-5 text-xs font-bold text-gray-500 mb-2">今天已記帳的交通</div>
+      ${recorded.map(([id, e]) => `<div class="flex justify-between text-sm py-1.5 border-b border-gray-100"><span>${esc(e.time || '')} ${esc(e.from || '')} → ${esc(e.to || '')}</span><b>${fmtYen(e.amount)}</b></div>`).join('')}` : ''}
+    <p class="text-[11px] text-gray-400 mt-4 leading-relaxed">車資為 IC 卡粗估（含 2026 年 3 月 JR 漲價），實際金額以車站售票機或 Google Maps 為準。</p>`);
+}
+
+function quickTransportExpense(key) {
+  const f = findTransit(key);
+  const rails = f.tr.steps.filter(s => s.t === 'rail');
+  const day = key.startsWith('ret-') ? ITINERARY_DAYS.find(d => d.id === key.slice(4)) : ITINERARY_DAYS.find(d => d.items.some(i => i.id === key));
+  openExpenseForm(null, {
+    cat: 'transport', sub: '電車／地鐵', amount: f.tr.fare,
+    from: rails[0]?.from || f.tr.from, to: rails[rails.length - 1]?.to || '',
+    date: day?.date || tokyoDate(), note: rails.map(s => LINES[s.line].name).join('→')
+  });
+}
+
+// ---------------- 記帳 ----------------
+const EXP_CATS = {
+  food: { name: '餐飲', icon: '🍜', color: '#F59E0B', subs: ['早餐', '午餐', '晚餐', '點心', '飲料', '宵夜'] },
+  souvenir: { name: '伴手禮', icon: '🎁', color: '#EC4899', subs: ['免稅（收據要留）', '含稅'] },
+  shopping: { name: '購物', icon: '🛍️', color: '#8B5CF6', subs: ['藥妝', '服飾', '動漫周邊', '電器', '其他'] },
+  transport: { name: '交通', icon: '🚃', color: '#0EA5E9', subs: ['電車／地鐵', '機場交通', '巴士', '計程車', 'IC 卡儲值'] },
+  ticket: { name: '門票', icon: '🎫', color: '#10B981', subs: ['景點', '樂園', '博物館／美術館', '展覽'] },
+  culture: { name: '文化體驗', icon: '⛩️', color: '#6366F1', subs: ['和服', '茶道', '手作體驗', '御守／御朱印', '溫泉／錢湯'] },
+  locker: { name: '置物櫃', icon: '🧳', color: '#64748B', subs: ['投幣置物櫃', '行李寄放'] },
+  stay: { name: '住宿', icon: '🏨', color: '#14B8A6', subs: ['飯店', '住宿稅'] },
+  other: { name: '其他', icon: '✏️', color: '#A3A3A3', subs: ['網路／eSIM', '藥品', '小費／雜支', '其他'] }
+};
+const PAY_METHODS = ['現金', '信用卡', 'IC 卡', '行動支付'];
+
+function expensesFiltered() {
+  const all = Object.entries(state.expenses || {});
+  const f = state.expFilter || 'all';
+  const list = f === 'all' ? all : f === 'today' ? all.filter(([, e]) => e.date === tokyoDate()) : all.filter(([, e]) => e.date === f);
+  return list.sort((a, b) => `${b[1].date} ${b[1].time}`.localeCompare(`${a[1].date} ${a[1].time}`));
+}
+
+function renderExpenses() {
+  if (!$('tab-expense')) return;
+  const list = expensesFiltered();
+  const total = list.reduce((a, [, e]) => a + (+e.amount || 0), 0);
+  const byCat = {};
+  list.forEach(([, e]) => {
+    const c = byCat[e.cat] ||= { total: 0, subs: {} };
+    c.total += +e.amount || 0;
+    c.subs[e.sub || '未分類'] = (c.subs[e.sub || '未分類'] || 0) + (+e.amount || 0);
+  });
+
+  // 篩選列
+  const dates = [...new Set(Object.values(state.expenses || {}).map(e => e.date))].sort();
+  const chips = [['all', '全部'], ['today', '今天'], ...dates.map(d => [d, fmtDateLabel(d).replace(/（.）/, '')])];
+  setHTML($('expFilters'), chips.map(([k, l]) => `<button onclick="setExpFilter('${k}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${(state.expFilter || 'all') === k ? 'bg-inkDark text-white' : 'bg-white border border-gray-200 text-gray-500'}">${esc(l)}</button>`).join(''));
+
+  // 圓餅圖
+  $('expDonut').innerHTML = donutSvg(byCat, total);
+  setHTML($('expLegend'), Object.entries(byCat).sort((a, b) => b[1].total - a[1].total).map(([k, c]) => `
+    <button onclick="showCatTip('${k}', event)" class="flex items-center justify-between w-full py-2 text-left">
+      <span class="flex items-center gap-2 text-sm"><span class="w-2.5 h-2.5 rounded-full" style="background:${EXP_CATS[k]?.color}"></span>${EXP_CATS[k]?.icon || ''} ${EXP_CATS[k]?.name || k}</span>
+      <span class="text-sm font-bold">${fmtYen(c.total)} <span class="text-[11px] text-gray-400 font-normal">${total ? Math.round(c.total / total * 100) : 0}%</span></span>
+    </button>`).join('') || '<p class="text-xs text-gray-400 text-center py-2">還沒有記帳</p>');
+  state.expByCat = byCat;
+
+  // 預算
+  const budget = +state.settings?.budget || 0;
+  const allTotal = Object.values(state.expenses || {}).reduce((a, e) => a + (+e.amount || 0), 0);
+  setHTML($('expBudget'), budget ? `
+    <div class="flex justify-between text-xs font-bold"><span class="text-gray-500">總預算 ${fmtYen(budget)}</span><span class="${allTotal > budget ? 'text-red-600' : 'text-gray-700'}">${allTotal > budget ? `超支 ${fmtYen(allTotal - budget)}` : `剩 ${fmtYen(budget - allTotal)}`}</span></div>
+    <div class="h-2 bg-gray-100 rounded-full mt-1.5 overflow-hidden"><div class="h-full rounded-full ${allTotal > budget ? 'bg-red-500' : 'bg-jrGreen'}" style="width:${Math.min(100, allTotal / budget * 100)}%"></div></div>` : `<button onclick="openSettingsSheet()" class="text-xs font-bold text-[#1A73E8]">＋ 設定旅費預算</button>`);
+
+  // 免稅提醒
+  const taxFree = Object.values(state.expenses || {}).filter(e => e.cat === 'souvenir' && e.sub?.startsWith('免稅'));
+  setHTML($('expTaxFree'), taxFree.length ? `<div class="bg-pink-50 text-pink-900 rounded-xl px-3 py-2 text-xs font-bold">🧾 免稅品 ${taxFree.length} 筆（${fmtYen(taxFree.reduce((a, e) => a + (+e.amount || 0), 0))}），收據和護照記錄要保存好，出境時可能被查驗</div>` : '');
+
+  // 明細
+  const groups = {};
+  list.forEach(([id, e]) => (groups[e.date] ||= []).push([id, e]));
+  setHTML($('expList'), Object.keys(groups).length ? Object.entries(groups).map(([d, items]) => `
+    <div class="mt-4">
+      <div class="flex justify-between text-xs font-bold text-gray-400 px-1 mb-1.5"><span>${fmtDateLabel(d)}</span><span>${fmtYen(items.reduce((a, [, e]) => a + (+e.amount || 0), 0))}</span></div>
+      <div class="bg-white rounded-2xl divide-y divide-gray-100 border border-gray-100">
+        ${items.map(([id, e]) => {
+          const c = EXP_CATS[e.cat] || EXP_CATS.other;
+          const title = e.note || (e.cat === 'transport' && (e.from || e.to) ? `${e.from || ''} → ${e.to || ''}` : e.cat === 'locker' && e.station ? `${e.station} #${e.lockerNo || ''}` : e.sub || c.name);
+          return `<button onclick="openExpenseForm('${id}')" class="w-full flex items-center gap-3 px-3.5 py-3 text-left">
+            <span class="w-9 h-9 rounded-full flex items-center justify-center text-base shrink-0" style="background:${c.color}22">${c.icon}</span>
+            <span class="flex-1 min-w-0"><span class="block text-sm font-bold truncate">${esc(title)}</span><span class="block text-[11px] text-gray-400">${esc(e.time || '')}・${esc(e.sub || c.name)}${e.pay ? `・${esc(e.pay)}` : ''}${e.photo ? '・📷' : ''}</span></span>
+            <span class="text-sm font-extrabold shrink-0">${fmtYen(e.amount)}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>`).join('') : '');
+}
+function setExpFilter(k) { state.expFilter = k; renderExpenses(); }
+
+// 甜甜圈圖：中間是總額，點或滑到色塊顯示該分類與細項
+function donutSvg(byCat, total) {
+  const R0 = 80, SW = 30, C = 2 * Math.PI * R0;
+  let offset = 0;
+  const segs = Object.entries(byCat).filter(([, c]) => c.total > 0).sort((a, b) => b[1].total - a[1].total).map(([k, c]) => {
+    const len = total ? c.total / total * C : 0;
+    const s = `<circle r="${R0}" cx="110" cy="110" fill="none" stroke="${EXP_CATS[k]?.color || '#ccc'}" stroke-width="${SW}"
+      stroke-dasharray="${Math.max(0, len - 2)} ${C}" stroke-dashoffset="${-offset}" transform="rotate(-90 110 110)"
+      class="cursor-pointer transition-[stroke-width] hover:[stroke-width:36px]"
+      onpointerenter="showCatTip('${k}', event)" onpointermove="moveCatTip(event)" onpointerleave="hideCatTip()" onclick="showCatTip('${k}', event)">
+      <title>${EXP_CATS[k]?.name || k} ${fmtYen(c.total)}</title></circle>`;
+    offset += len;
+    return s;
+  }).join('');
+  return `<svg viewBox="0 0 220 220" class="w-full h-full" role="img" aria-label="各分類開銷圓餅圖，總計 ${fmtYen(total)}">
+    <circle r="${R0}" cx="110" cy="110" fill="none" stroke="#F1F3F5" stroke-width="${SW}"/>
+    ${segs}
+    <text x="110" y="102" text-anchor="middle" font-size="12" fill="#9CA3AF" font-weight="700">總開銷</text>
+    <text x="110" y="126" text-anchor="middle" font-size="24" fill="#121417" font-weight="800">${fmtYen(total)}</text>
+    <text x="110" y="146" text-anchor="middle" font-size="11" fill="#9CA3AF">≈ ${fmtTwd(total)}</text>
+  </svg>`;
+}
+
+function showCatTip(k, ev) {
+  const c = state.expByCat?.[k];
+  if (!c) return;
+  const cat = EXP_CATS[k] || EXP_CATS.other;
+  const tip = $('expTip');
+  tip.innerHTML = `
+    <div class="flex items-center gap-2 font-extrabold text-sm"><span class="w-2.5 h-2.5 rounded-full" style="background:${cat.color}"></span>${cat.icon} ${cat.name}</div>
+    <div class="text-lg font-extrabold mt-0.5">${fmtYen(c.total)}</div>
+    <div class="mt-1.5 space-y-0.5">${Object.entries(c.subs).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div class="flex justify-between gap-4 text-xs"><span class="text-gray-500">${esc(s)}</span><b>${fmtYen(v)}</b></div>`).join('')}</div>`;
+  tip.classList.remove('hidden');
+  moveCatTip(ev);
+}
+function moveCatTip(ev) {
+  const tip = $('expTip'), box = $('expChartBox').getBoundingClientRect();
+  if (!ev || ev.clientX == null || tip.classList.contains('hidden')) return;
+  const x = Math.min(box.width - tip.offsetWidth - 4, Math.max(4, ev.clientX - box.left + 12));
+  const y = Math.min(box.height - tip.offsetHeight + 40, Math.max(0, ev.clientY - box.top + 12));
+  tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+}
+function hideCatTip() { $('expTip').classList.add('hidden'); }
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#expChartBox') && !e.target.closest?.('#expLegend')) $('expTip')?.classList.add('hidden'); });
+
+// ---------------- 記帳表單 ----------------
+function openExpenseForm(id = null, preset = {}) {
+  const e = id ? { ...state.expenses[id] } : { cat: 'food', sub: '', amount: '', date: tokyoDate() < TRIP_START ? tokyoDate() : tokyoDate(), time: tokyoTime(), pay: '現金', note: '', ...preset };
+  state.expDraft = { id, ...e, photoData: null, removePhoto: false };
+  renderExpenseForm();
+}
+
+function renderExpenseForm() {
+  const d = state.expDraft;
+  const cat = EXP_CATS[d.cat] || EXP_CATS.other;
+  if (!d.sub || !cat.subs.includes(d.sub)) d.sub = cat.subs[0];
+  const field = (label, html) => `<div><div class="text-xs font-bold text-gray-500 mb-1.5">${label}</div>${html}</div>`;
+  const input = (key, ph, type = 'text', extra = '') => `<input value="${esc(d[key] ?? '')}" type="${type}" placeholder="${ph}" oninput="expSet('${key}', this.value)" class="w-full bg-gray-50 rounded-xl px-3 py-2.5 text-sm border border-gray-100 outline-none focus:border-gray-400" ${extra} />`;
+
+  const extra = d.cat === 'transport' ? `
+    <div class="grid grid-cols-2 gap-2">${field('上車站', input('from', '例：池袋'))}${field('下車站', input('to', '例：澀谷'))}</div>
+    <button onclick="aiEstimateFare()" id="fareBtn" class="w-full bg-[#F0F7FF] text-[#1A73E8] text-xs font-bold py-2.5 rounded-xl">🤖 AI 估算車資</button>
+    <div id="fareHint" class="text-[11px] text-gray-500"></div>
+    <label class="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5 text-sm"><span>顯示在當天的行程時間軸</span><input type="checkbox" ${d.onItin !== false ? 'checked' : ''} onchange="expSet('onItin', this.checked)" class="w-5 h-5"></label>`
+    : d.cat === 'locker' ? `
+    <div class="grid grid-cols-2 gap-2">${field('車站', input('station', '例：新宿站'))}${field('櫃號', input('lockerNo', '例：B-123'))}</div>
+    ${field('靠近哪個出口／地標', input('lockerNear', '例：南口、7-11 旁'))}
+    <label class="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5 text-sm"><span>行李已取回</span><input type="checkbox" ${d.retrieved ? 'checked' : ''} onchange="expSet('retrieved', this.checked)" class="w-5 h-5"></label>
+    <p class="text-[11px] text-gray-500">💡 建議拍一張置物櫃和周圍的照片，回來時比較好找。</p>`
+    : d.cat === 'souvenir' && d.sub.startsWith('免稅') ? `<div class="bg-pink-50 text-pink-900 rounded-xl px-3 py-2 text-xs">🧾 免稅品：收據要保留，建議拍照存起來。</div>` : '';
+
+  const photoPreview = d.photoData || (d.photo && !d.removePhoto ? state.photoCache[d.photo] : null);
+  openSheet(`${sheetHead(d.id ? '編輯記帳' : '記一筆')}
+    <div class="space-y-4">
+      <div class="grid grid-cols-5 gap-1.5">
+        ${Object.entries(EXP_CATS).map(([k, c]) => `<button onclick="expSet('cat','${k}', true)" class="flex flex-col items-center gap-0.5 py-2 rounded-xl text-[11px] font-bold ${d.cat === k ? 'text-white' : 'bg-gray-50 text-gray-600'}" style="${d.cat === k ? `background:${c.color}` : ''}"><span class="text-lg">${c.icon}</span>${c.name}</button>`).join('')}
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        ${cat.subs.map(s => `<button onclick="expSet('sub', ${JSON.stringify(s).replace(/"/g, '&quot;')}, true)" class="px-3 py-1.5 rounded-full text-xs font-bold ${d.sub === s ? 'bg-inkDark text-white' : 'bg-gray-100 text-gray-600'}">${esc(s)}</button>`).join('')}
+      </div>
+      <div class="flex items-center bg-gray-50 rounded-2xl px-4 border border-gray-100">
+        <span class="text-2xl font-extrabold text-gray-400">¥</span>
+        <input id="expAmount" value="${esc(d.amount ?? '')}" type="number" inputmode="numeric" placeholder="0" oninput="expSet('amount', this.value); $('expTwd').textContent = '≈ ' + fmtTwd(+this.value)" class="flex-1 bg-transparent text-3xl font-extrabold py-3 px-2 outline-none min-w-0" />
+        <span id="expTwd" class="text-xs text-gray-400 shrink-0">≈ ${fmtTwd(+d.amount)}</span>
+      </div>
+      ${extra}
+      ${field('買了什麼／備註', input('note', '例：一蘭拉麵、Tokyo Banana ×3'))}
+      <div class="grid grid-cols-2 gap-2">${field('日期', input('date', '', 'date'))}${field('時間', input('time', '', 'time'))}</div>
+      ${field('付款方式', `<div class="flex flex-wrap gap-1.5">${PAY_METHODS.map(p => `<button onclick="expSet('pay','${p}', true)" class="px-3 py-1.5 rounded-full text-xs font-bold ${d.pay === p ? 'bg-inkDark text-white' : 'bg-gray-100 text-gray-600'}">${p}</button>`).join('')}</div>`)}
+      ${field('照片（收據、置物櫃、商品）', `
+        ${photoPreview ? `<div class="relative"><img src="${photoPreview}" alt="記帳照片" class="w-full max-h-60 object-contain rounded-xl bg-gray-50"><button onclick="expSet('removePhoto', true, true); expSet('photoData', null, true)" class="absolute top-2 right-2 bg-white/90 rounded-full px-2.5 py-1 text-xs font-bold">移除</button></div>`
+          : d.photo && !d.removePhoto ? `<button onclick="loadPhoto('${d.photo}').then(renderExpenseForm)" class="w-full bg-gray-50 rounded-xl py-3 text-xs font-bold text-gray-500">📷 載入已存的照片</button>` : ''}
+        <label class="block mt-2 cursor-pointer"><input type="file" accept="image/*" capture="environment" class="hidden" onchange="expPhoto(event)"><div class="w-full border-2 border-dashed border-gray-200 rounded-xl py-3 text-center text-xs font-bold text-gray-500">📷 ${photoPreview ? '換一張' : '拍照或選照片'}</div></label>`)}
+      <div class="flex gap-2 pt-2">
+        ${d.id ? `<button onclick="deleteExpense('${d.id}')" class="px-4 bg-red-50 text-red-600 text-sm font-bold rounded-xl">刪除</button>` : ''}
+        <button onclick="saveExpense()" id="expSaveBtn" class="flex-1 bg-inkDark text-white text-sm font-extrabold py-3.5 rounded-xl">儲存</button>
+      </div>
+    </div>`);
+}
+
+function expSet(key, val, rerender = false) {
+  state.expDraft[key] = val;
+  if (key === 'cat') state.expDraft.sub = '';
+  if (rerender) { const y = $('sheetBody').scrollTop; renderExpenseForm(); $('sheetBody').scrollTop = y; }
+}
+
+async function expPhoto(ev) {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try {
+    state.expDraft.photoData = await shrinkImage(file, 1100, 0.6);
+    state.expDraft.removePhoto = false;
+    const y = $('sheetBody').scrollTop; renderExpenseForm(); $('sheetBody').scrollTop = y;
+  } catch (e) { toast(e.message); }
+}
+
+async function loadPhoto(pid) {
+  if (state.photoCache[pid]) return state.photoCache[pid];
+  try {
+    const s = await get(ref(db, `userdata/${state.user.uid}/photos/${pid}`));
+    if (s.exists()) state.photoCache[pid] = s.val();
+  } catch (e) { toast('照片載入失敗'); }
+  return state.photoCache[pid];
+}
+
+async function saveExpense() {
+  const d = state.expDraft;
+  const amount = Math.round(+d.amount);
+  if (!amount || amount < 0) { toast('請輸入金額'); $('expAmount')?.focus(); return; }
+  const btn = $('expSaveBtn'); btn.disabled = true; btn.textContent = '儲存中…';
+  const base = `userdata/${state.user.uid}`;
+  try {
+    let photo = d.removePhoto ? null : (d.photo || null);
+    if (d.photoData) {
+      photo = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      await set(ref(db, `${base}/photos/${photo}`), d.photoData);
+      state.photoCache[photo] = d.photoData;
+    }
+    if ((d.removePhoto || d.photoData) && d.photo && d.photo !== photo) await remove(ref(db, `${base}/photos/${d.photo}`)).catch(() => {});
+    const keep = ['cat', 'sub', 'date', 'time', 'pay', 'note', 'from', 'to', 'onItin', 'station', 'lockerNo', 'lockerNear', 'retrieved'];
+    const rec = { amount, photo, updatedAt: serverTimestamp() };
+    keep.forEach(k => { if (d[k] !== undefined && d[k] !== '') rec[k] = d[k]; });
+    if (!d.id) rec.createdAt = serverTimestamp();
+    const id = d.id || `e${Date.now().toString(36)}`;
+    await set(ref(db, `${base}/expenses/${id}`), rec);
+    closeSheet();
+    toast(`✅ 已記帳 ${fmtYen(amount)}`);
+  } catch (e) {
+    toast(`儲存失敗：${e.message}`); log('error', `記帳失敗：${e.message}`);
+    btn.disabled = false; btn.textContent = '儲存';
+  }
+}
+
+async function deleteExpense(id) {
+  if (!confirm('刪除這筆記帳？')) return;
+  const e = state.expenses[id];
+  const base = `userdata/${state.user.uid}`;
+  await remove(ref(db, `${base}/expenses/${id}`));
+  if (e?.photo) await remove(ref(db, `${base}/photos/${e.photo}`)).catch(() => {});
+  closeSheet(); toast('已刪除');
+}
+
+async function aiEstimateFare() {
+  const d = state.expDraft;
+  if (!d.from || !d.to) { toast('請先填上車站和下車站'); return; }
+  const btn = $('fareBtn'); btn.disabled = true; btn.textContent = '⏳ 估算中…';
+  try {
+    const reply = await callAi(`你是東京交通專家。估算在東京用 IC 卡從「${d.from}」搭電車到「${d.to}」的車資（日圓，考慮 2026 年 3 月 JR 東日本漲價）與最簡單的路線。只回傳 JSON，不要其他文字：{"fare": 整數, "route": "一行繁體中文路線，例如 JR 山手線 → 京王線", "minutes": 整數}`);
+    if (!reply) { $('fareHint').textContent = '主控者尚未設定 AI 伺服器'; return; }
+    const j = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1));
+    if (j.fare) { d.amount = j.fare; $('expAmount').value = j.fare; $('expTwd').textContent = `≈ ${fmtTwd(j.fare)}`; }
+    if (j.route && !d.note) d.note = j.route;
+    $('fareHint').textContent = `AI 估計：約 ${fmtYen(j.fare)}・${j.route || ''}${j.minutes ? `・約 ${j.minutes} 分` : ''}（請以實際為準）`;
+  } catch (e) { $('fareHint').textContent = `估算失敗：${e.message}`; }
+  finally { btn.disabled = false; btn.textContent = '🤖 AI 估算車資'; }
+}
+
+function exportCsv() {
+  const rows = [['日期', '時間', '分類', '細項', '金額(JPY)', '約台幣', '付款', '內容', '上車', '下車', '車站', '櫃號', '地標']];
+  Object.values(state.expenses || {}).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).forEach(e => rows.push([
+    e.date, e.time, EXP_CATS[e.cat]?.name || e.cat, e.sub, e.amount, Math.round(e.amount * state.rate), e.pay, e.note, e.from, e.to, e.station, e.lockerNo, e.lockerNear
+  ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`)));
+  const blob = new Blob(['\ufeff' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `東京旅行記帳-${tokyoDate()}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------------- 匯率 ----------------
+async function loadRate() {
+  try {
+    const cached = JSON.parse(localStorage.getItem('tg_rate') || 'null');
+    if (cached && Date.now() - cached.t < 12 * 3600e3) { state.rate = cached.r; state.rateLive = true; return; }
+    const j = await (await fetch('https://open.er-api.com/v6/latest/JPY')).json();
+    if (j?.rates?.TWD) { state.rate = j.rates.TWD; state.rateLive = true; localStorage.setItem('tg_rate', JSON.stringify({ r: j.rates.TWD, t: Date.now() })); }
+  } catch { /* 沒網路就用預設 */ }
+  if (state.settings?.rate) state.rate = +state.settings.rate;
+  renderExpenses(); renderHome();
+}
+
+function openSettingsSheet() {
+  const s = state.settings || {};
+  openSheet(`${sheetHead('預算與匯率')}
+    <div class="space-y-4">
+      <div><div class="text-xs font-bold text-gray-500 mb-1.5">整趟旅費預算（日圓，不含機票住宿也可以）</div>
+        <input id="setBudget" type="number" inputmode="numeric" value="${esc(s.budget || '')}" placeholder="例：80000" class="w-full bg-gray-50 rounded-xl px-3 py-2.5 text-sm border border-gray-100"></div>
+      <div><div class="text-xs font-bold text-gray-500 mb-1.5">1 日圓 = 多少台幣（留空＝自動抓即時匯率）</div>
+        <input id="setRate" type="number" step="0.0001" value="${esc(s.rate || '')}" placeholder="目前 ${state.rate.toFixed(4)}${state.rateLive ? '（即時）' : '（預設）'}" class="w-full bg-gray-50 rounded-xl px-3 py-2.5 text-sm border border-gray-100"></div>
+      <button onclick="saveSettings()" class="w-full bg-inkDark text-white text-sm font-extrabold py-3.5 rounded-xl">儲存</button>
+    </div>`);
+}
+async function saveSettings() {
+  const budget = Math.max(0, Math.round(+$('setBudget').value || 0));
+  const rate = +$('setRate').value || null;
+  await set(ref(db, `userdata/${state.user.uid}/settings`), { budget: budget || null, rate });
+  if (rate) state.rate = rate; else { localStorage.removeItem('tg_rate'); state.rateLive = false; loadRate(); }
+  closeSheet(); toast('已儲存');
+}
+
+// ---------------- 待辦 ----------------
+const SUGGESTED_TODOS = ['兌換日圓現金', '買日本 eSIM／網卡', '填 Visit Japan Web（入境、海關）', '預約 SOMETIME 爵士酒吧', '預約咒術迴戰聯名咖啡廳', '買 Skyliner 回程票', '確認三麗鷗樂園營業日', '投保旅遊平安險＋不便險', '下載離線 Google 地圖', '準備 IC 卡（Suica／PASMO）'];
+
+function renderTodos() {
+  const todos = Object.entries(state.todos || {}).sort((a, b) => (a[1].done - b[1].done) || (a[1].createdAt || 0) - (b[1].createdAt || 0));
+  const left = todos.filter(([, t]) => !t.done).length;
+  setHTML($('todoCount'), todos.length ? `${left} 項未完成` : '');
+  setHTML($('todoList'), todos.length ? todos.map(([id, t]) => `
+    <div class="flex items-center gap-3 py-2.5">
+      <button onclick="toggleTodo('${id}')" class="w-6 h-6 rounded-full border-2 shrink-0 flex items-center justify-center ${t.done ? 'bg-jrGreen border-jrGreen text-white' : 'border-gray-300'}" aria-label="${t.done ? '取消完成' : '完成'}">${t.done ? '✓' : ''}</button>
+      <span class="flex-1 text-sm ${t.done ? 'line-through text-gray-400' : ''}">${esc(t.text)}</span>
+      <button onclick="deleteTodo('${id}')" class="text-gray-300 text-lg px-1" aria-label="刪除">×</button>
+    </div>`).join('') : `<button onclick="addSuggestedTodos()" class="w-full text-xs font-bold text-[#1A73E8] py-2">＋ 加入出發前建議清單（${SUGGESTED_TODOS.length} 項）</button>`);
+}
+async function addTodo() {
+  const el = $('todoInput'), text = el.value.trim();
+  if (!text) return;
+  el.value = '';
+  await set(ref(db, `userdata/${state.user.uid}/todos/t${Date.now().toString(36)}`), { text: text.slice(0, 100), done: false, createdAt: Date.now() });
+}
+async function addSuggestedTodos() {
+  const upd = {};
+  SUGGESTED_TODOS.forEach((text, i) => { upd[`t${Date.now().toString(36)}${i}`] = { text, done: false, createdAt: Date.now() + i }; });
+  await update(ref(db, `userdata/${state.user.uid}/todos`), upd);
+}
+async function toggleTodo(id) { await update(ref(db, `userdata/${state.user.uid}/todos/${id}`), { done: !state.todos[id].done }); }
+async function deleteTodo(id) { await remove(ref(db, `userdata/${state.user.uid}/todos/${id}`)); }
+
+// ---------------- 主畫面 ----------------
+function renderHome() {
+  if (!$('tab-home') || !state.entered) return;
+  const today = tokyoDate();
+  const name = state.members[state.user?.uid]?.name || '';
+  const dayIdx = ITINERARY_DAYS.findIndex(d => d.date === today);
+  const daysLeft = Math.ceil((new Date(TRIP_START) - new Date(today)) / 864e5);
+  const status = dayIdx >= 0 ? `旅程第 ${dayIdx + 1} 天` : daysLeft > 0 ? `距離出發還有 ${daysLeft} 天` : today > TRIP_END ? '旅程結束，辛苦了！' : '';
+  setHTML($('homeHello'), `
+    <div class="text-xs font-bold text-gray-400">${fmtDateLabel(today)}・東京 ${tokyoTime()}</div>
+    <h2 class="text-2xl font-extrabold mt-1">${name ? `嗨，${esc(name)}` : '嗨'} 👋</h2>
+    <div class="text-sm text-gray-500 mt-0.5">${status}</div>`);
+
+  // 下一站
+  const day = ITINERARY_DAYS[dayIdx >= 0 ? dayIdx : 0];
+  const now = tokyoTime();
+  const next = dayIdx >= 0 ? day.items.find(it => it.time.slice(8) >= now) : day.items[0];
+  setHTML($('homeNext'), next ? `
+    <button onclick="openSpot('${next.id}')" class="w-full text-left bg-inkDark text-white rounded-3xl p-5 active:scale-[0.99] transition">
+      <div class="text-[11px] font-bold text-jrGreen">${dayIdx >= 0 ? '下一站' : '第一站'}・${next.time}</div>
+      <div class="text-lg font-extrabold mt-1 leading-snug">${esc(next.title)}</div>
+      ${TRANSIT[next.id] ? `<div class="text-xs text-gray-300 mt-2">${esc(transitSummary(TRANSIT[next.id]))}・${transitMin(TRANSIT[next.id])} 分</div>` : ''}
+    </button>` : '');
+
+  // 提醒：置物櫃、今日花費
+  const lockers = Object.entries(state.expenses || {}).filter(([, e]) => e.cat === 'locker' && !e.retrieved);
+  const todaySpent = Object.values(state.expenses || {}).filter(e => e.date === today).reduce((a, e) => a + (+e.amount || 0), 0);
+  setHTML($('homeAlerts'), `
+    ${lockers.map(([id, e]) => `<button onclick="openExpenseForm('${id}')" class="w-full text-left bg-amber-50 rounded-2xl px-4 py-3 flex items-center gap-3"><span class="text-xl">🧳</span><span class="flex-1 min-w-0"><span class="block text-sm font-bold">置物櫃還沒取回</span><span class="block text-xs text-gray-600 truncate">${esc(e.station || '')} #${esc(e.lockerNo || '?')}${e.lockerNear ? `・${esc(e.lockerNear)}` : ''}</span></span><span class="text-gray-400">›</span></button>`).join('')}
+    <button onclick="switchTab('expense')" class="w-full text-left bg-white rounded-2xl px-4 py-3 flex items-center gap-3 border border-gray-100"><span class="text-xl">💴</span><span class="flex-1"><span class="block text-xs text-gray-400 font-bold">今日花費</span><span class="block text-base font-extrabold">${fmtYen(todaySpent)} <span class="text-xs text-gray-400 font-normal">≈ ${fmtTwd(todaySpent)}</span></span></span><span class="text-gray-400">›</span></button>`);
+  renderTodos();
+}
+
+// ---------------- 其他頁 ----------------
+function renderMore() {
+  const item = (icon, title, sub, action, soon = false) => `
+    <button ${soon ? 'disabled' : `onclick="${action}"`} class="w-full flex items-center gap-3 px-4 py-3.5 text-left ${soon ? 'opacity-50' : 'active:bg-gray-50'}">
+      <span class="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-xl shrink-0">${icon}</span>
+      <span class="flex-1 min-w-0"><span class="block text-sm font-bold">${title}</span><span class="block text-xs text-gray-400 truncate">${sub}</span></span>
+      <span class="text-xs ${soon ? 'text-gray-400 font-bold' : 'text-gray-300'}">${soon ? '即將推出' : '›'}</span>
+    </button>`;
+  setHTML($('moreList'), `
+    <div class="bg-white rounded-3xl divide-y divide-gray-50 border border-gray-100 overflow-hidden">
+      ${item('👤', '我的設定', '名稱、位置分享、定位測試', "switchTab('me')")}
+      ${item('💱', '預算與匯率', `1 日圓 ≈ ${state.rate.toFixed(3)} 台幣${state.rateLive ? '（即時）' : ''}`, 'openSettingsSheet()')}
+      ${item('📤', '匯出記帳', '下載 CSV，可用 Excel／Google 試算表開啟', 'exportCsv()')}
+      ${state.isAdmin ? item('👑', '主控台', 'AI 設定、成員管理、診斷', "switchTab('admin')") : ''}
+    </div>
+    <div class="text-xs font-bold text-gray-400 px-2 mt-6 mb-2">第二階段</div>
+    <div class="bg-white rounded-3xl divide-y divide-gray-50 border border-gray-100 overflow-hidden">
+      ${item('🛍️', '購物清單', '想買的東西、在哪買、品牌分類', '', true)}
+      ${item('👕', '電子衣櫃＋天氣穿搭', '今天穿什麼、髒衣簍', '', true)}
+      ${item('🆘', '緊急資訊', '報警、急救、災害、緊急字卡', '', true)}
+    </div>
+    <button onclick="logout()" class="w-full mt-6 text-xs font-bold text-gray-400 py-3">登出</button>`);
+}
+
 // ---------------- 小工具 ----------------
 function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371e3, r = Math.PI / 180;
@@ -1672,10 +2355,13 @@ Object.assign(window, {
   closeCustomModal, sendCustomToAi, handleSignPhoto, askAiRoute, createCustomJpCard, openJpFullscreen,
   closeJpFullscreen, playJpSpeech, removeMember, unban, saveAiConfig, saveKeys,
   clearKey, testWorker, testFirebase, testAi, refreshWorkerStatus, clearLogs, toggleRaw, toast,
-  setMapMode, enableCompass, focusPeer, toggleMemberMenu, blockMember, purgeRemoved, showScreen
+  setMapMode, enableCompass, focusPeer, toggleMemberMenu, blockMember, purgeRemoved, showScreen,
+  closeSheet, openSpot, openRoute, openDayTransit, quickTransportExpense, openExpenseForm, expSet, expPhoto, loadPhoto,
+  saveExpense, deleteExpense, aiEstimateFare, setExpFilter, showCatTip, moveCatTip, hideCatTip, exportCsv,
+  openSettingsSheet, saveSettings, addTodo, addSuggestedTodos, toggleTodo, deleteTodo, renderExpenseForm, $, fmtTwd
 });
 
-setInterval(() => { if (state.entered) { renderHeaderLoc(); if (state.currentTab === 'radar') renderRadar(); } }, 20000);
+setInterval(() => { if (state.entered) { renderHeaderLoc(); if (state.currentTab === 'radar') renderRadar(); if (state.currentTab === 'home') renderHome(); } }, 30000);
 boot();
 </script>
 </body>
