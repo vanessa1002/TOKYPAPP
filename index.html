@@ -3,6 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- 加到主畫面（PWA） -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#F7F8FA" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="東京防迷路" />
   <title>Tokyo Transit Guard｜東京防迷路隨身助手</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- MapLibre 向量地圖 + OpenFreeMap 免費圖資（免 API Key） -->
@@ -42,7 +51,8 @@
 
   <!-- ================= 載入中 ================= -->
   <section id="screen-loading" class="flex-1 flex items-center justify-center p-8 text-center">
-    <div class="text-sm font-bold text-gray-500">⏳ 載入中…</div>
+    <div><div class="text-sm font-bold text-gray-500">⏳ 載入中…</div>
+    <div id="loadSlow" class="hidden text-xs text-gray-400 mt-3 leading-relaxed">載入比較久…<br>如果現在沒有網路，而這支手機還沒存過離線版，<br>請連上網路後打開一次。</div></div>
   </section>
 
   <!-- ================= 初次設定提示 ================= -->
@@ -144,7 +154,10 @@
       <section id="tab-expense" class="hidden px-4 pt-2 pb-4">
         <div class="flex items-center justify-between">
           <h2 class="text-xl font-extrabold">記帳</h2>
-          <button onclick="openExpenseForm()" class="bg-inkDark text-white text-sm font-bold px-4 py-2 rounded-full">＋ 記一筆</button>
+          <div class="flex gap-1.5">
+            <button onclick="openExpenseForm(); pickRecReceipt()" class="bg-[#F0F7FF] text-[#1A73E8] text-sm font-bold px-3.5 py-2 rounded-full">📸 拍收據</button>
+            <button onclick="openExpenseForm()" class="bg-inkDark text-white text-sm font-bold px-4 py-2 rounded-full">＋ 記一筆</button>
+          </div>
         </div>
         <div id="expFilters" class="flex gap-1.5 overflow-x-auto no-scrollbar mt-3 pb-0.5"></div>
         <div class="bg-white rounded-3xl p-4 mt-3 border border-gray-100">
@@ -452,6 +465,7 @@
   </div>
 
   <!-- ===== 底部抽屜（景點詳情、路線、記帳表單共用） ===== -->
+  <input type="file" id="receiptInput" accept="image/*" capture="environment" class="hidden" onchange="scanReceipt(event)" />
   <div id="sheet" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end justify-center" onclick="closeSheet(event)">
     <div id="sheetBody" class="bg-white w-full max-w-[480px] rounded-t-3xl max-h-[90vh] overflow-y-auto px-5 pb-8 pt-3 shadow-2xl"></div>
   </div>
@@ -623,6 +637,12 @@ const state = {
 
 const $ = id => document.getElementById(id);
 const IN_APP_BROWSER = /Line\/|FBAN|FBAV|Instagram|; wv\)/i.test(navigator.userAgent);
+// 離線用：把最近一次的資料存在手機裡，沒網路打開時先顯示這份
+const snapKey = path => `tg_snap:${state.user?.uid}:${path}`;
+function snapLoad(path) { try { const r = localStorage.getItem(snapKey(path)); return r === null ? undefined : JSON.parse(r); } catch { return undefined; } }
+function snapSave(path, v) { try { localStorage.setItem(snapKey(path), JSON.stringify(v ?? null)); } catch { /* 空間滿了就算了 */ } }
+// 離線寫入：Firebase 會先記在本機、連上網路後自動同步；離線時不等伺服器回應，免得按鈕卡住
+const commit = p => (navigator.onLine ? p : (p.catch(e => console.warn('離線寫入失敗', e)), Promise.resolve()));
 // 內容沒變就不重畫，避免展開中的清單、選單被重置
 function setHTML(el, html) { if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; } }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -677,12 +697,14 @@ async function handleAuth(user) {
 
   if (user.uid === APP_CONFIG.ADMIN_UID) {
     state.isAdmin = true;
-    try { await ensureAdminSetup(user); } catch (e) { log('error', `主控者初始化失敗：${e.message}（請確認資料庫規則已發布）`); }
+    if (navigator.onLine) { try { await ensureAdminSetup(user); } catch (e) { log('error', `主控者初始化失敗：${e.message}（請確認資料庫規則已發布）`); } }
     enterApp();
     return;
   }
 
   state.isAdmin = false;
+  // 沒網路：之前已經加入過的人直接進入，用手機裡存的資料
+  if (!navigator.onLine && localStorage.getItem('tg_member') === user.uid) { enterApp(); return; }
   try {
     if ((await get(ref(db, `members/${user.uid}`))).exists()) { enterApp(); return; }
   } catch { /* 不是成員時讀不到，正常 */ }
@@ -745,6 +767,7 @@ async function googleLogin() {
 }
 
 async function logout() {
+  localStorage.removeItem('tg_member');
   teardown();
   await signOut(auth).catch(() => {});
   location.reload();
@@ -775,7 +798,13 @@ function enterApp() {
   ALL_TABS.forEach(t => $(`tab-${t}`).classList.toggle('hidden', t !== state.currentTab));
   $('meSharing').checked = state.sharing;
 
-  const sub = (path, fn) => state.unsubs.push(onValue(ref(db, path), s => fn(s.val()), e => log('error', `讀取 ${path} 失敗：${e.message}`)));
+  localStorage.setItem('tg_member', uid);
+  // 先用手機裡的快照畫面，再接上即時資料（沒網路時就停在快照）
+  const sub = (path, fn) => {
+    const cached = snapLoad(path);
+    if (cached !== undefined) { try { fn(cached); } catch (e) { log('error', e.message); } }
+    state.unsubs.push(onValue(ref(db, path), s => { const v = s.val(); snapSave(path, v); fn(v); }, e => log('error', `讀取 ${path} 失敗：${e.message}`)));
+  };
   sub('config', v => { state.config = { ...DEFAULT_CONFIG, ...(v || {}) }; renderAiBadge(); if (state.isAdmin) fillAdminConfig(); });
   sub('members', v => { state.members = v || {}; updateAll(); });
   sub('locations', v => { state.locations = v || {}; updateAll(); });
@@ -1122,6 +1151,7 @@ function initMap() {
     radarMap.addSource('links', { type: 'geojson', data: fc([]) });
     radarMap.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.6, 'line-dasharray': [2, 2] } });
     mapReady = true;
+    setTimeout(warmCache, 4000);
     log('info', '向量地圖載入完成');
     renderRadar();
   });
@@ -2180,6 +2210,7 @@ function renderExpenseForm() {
   const photoPreview = d.photoData || (d.photo && !d.removePhoto ? state.photoCache[d.photo] : null);
   openSheet(`${sheetHead(d.id ? '編輯記帳' : '記一筆')}
     <div class="space-y-4">
+      ${receiptBlock(d)}
       <div class="grid grid-cols-5 gap-1.5">
         ${Object.entries(EXP_CATS).map(([k, c]) => `<button onclick="expSet('cat','${k}', true)" class="flex flex-col items-center gap-0.5 py-2 rounded-xl text-[11px] font-bold ${d.cat === k ? 'text-white' : 'bg-gray-50 text-gray-600'}" style="${d.cat === k ? `background:${c.color}` : ''}"><span class="text-lg">${c.icon}</span>${c.name}</button>`).join('')}
       </div>
@@ -2243,18 +2274,18 @@ async function saveExpense() {
     let photo = d.removePhoto ? null : (d.photo || null);
     if (d.photoData) {
       photo = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      await set(ref(db, `${base}/photos/${photo}`), d.photoData);
+      await commit(set(ref(db, `${base}/photos/${photo}`), d.photoData));
       state.photoCache[photo] = d.photoData;
     }
     if ((d.removePhoto || d.photoData) && d.photo && d.photo !== photo) await remove(ref(db, `${base}/photos/${d.photo}`)).catch(() => {});
-    const keep = ['cat', 'sub', 'date', 'time', 'pay', 'note', 'from', 'to', 'onItin', 'station', 'lockerNo', 'lockerNear', 'retrieved', 'store', 'refundCoOther', 'refundStatus'];
+    const keep = ['cat', 'sub', 'date', 'time', 'pay', 'note', 'from', 'to', 'onItin', 'station', 'lockerNo', 'lockerNear', 'retrieved', 'store', 'refundCoOther', 'refundStatus', 'items'];
     const rec = { amount, photo, updatedAt: serverTimestamp() };
     const tfOn = (d.cat === 'shopping' || d.cat === 'souvenir') && (d.taxFree || (d.cat === 'souvenir' && d.sub?.startsWith('免稅')));
-    keep.forEach(k => { if (d[k] !== undefined && d[k] !== '' && (tfOn || !['store', 'refundCoOther', 'refundStatus'].includes(k))) rec[k] = d[k]; });
+    keep.forEach(k => { if (d[k] !== undefined && d[k] !== '' && !(Array.isArray(d[k]) && !d[k].length) && (tfOn || !['store', 'refundCoOther', 'refundStatus'].includes(k))) rec[k] = d[k]; });
     if (tfOn) { rec.taxFree = true; if (d.refundCo) rec.refundCo = d.refundCo; rec.refundStatus = d.refundStatus || '未辦理'; }
     if (!d.id) rec.createdAt = serverTimestamp();
     const id = d.id || `e${Date.now().toString(36)}`;
-    await set(ref(db, `${base}/expenses/${id}`), rec);
+    await commit(set(ref(db, `${base}/expenses/${id}`), rec));
     closeSheet();
     toast(`✅ 已記帳 ${fmtYen(amount)}`);
   } catch (e) {
@@ -2288,10 +2319,10 @@ async function aiEstimateFare() {
 }
 
 function exportCsv() {
-  const rows = [['日期', '時間', '分類', '細項', '金額(JPY)', '約台幣', '付款', '內容', '上車', '下車', '車站', '櫃號', '地標', '免稅', '退稅公司', '店名', '退稅進度', '預估可退']];
+  const rows = [['日期', '時間', '分類', '細項', '金額(JPY)', '約台幣', '付款', '內容', '上車', '下車', '車站', '櫃號', '地標', '免稅', '退稅公司', '店名', '退稅進度', '預估可退', '品項']];
   Object.values(state.expenses || {}).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).forEach(e => rows.push([
     e.date, e.time, EXP_CATS[e.cat]?.name || e.cat, e.sub, e.amount, Math.round(e.amount * state.rate), e.pay, e.note, e.from, e.to, e.station, e.lockerNo, e.lockerNear,
-    isTaxFree(e) ? '是' : '', isTaxFree(e) ? (e.refundCo === 'other' ? e.refundCoOther : REFUND_COS[e.refundCo]?.name) : '', e.store, isTaxFree(e) ? (e.refundStatus || '未辦理') : '', isTaxFree(e) ? refundEst(e) : ''
+    isTaxFree(e) ? '是' : '', isTaxFree(e) ? (e.refundCo === 'other' ? e.refundCoOther : REFUND_COS[e.refundCo]?.name) : '', e.store, isTaxFree(e) ? (e.refundStatus || '未辦理') : '', isTaxFree(e) ? refundEst(e) : '', (Array.isArray(e.items) ? e.items : []).map(i => `${i.name} ${i.price}`).join('／')
   ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`)));
   const blob = new Blob(['\ufeff' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
@@ -2477,6 +2508,7 @@ function renderMore() {
       ${item('🛍️', '購物清單', `${Object.values(state.shopping || {}).filter(s => !s.bought).length} 項待買・依商店／品牌／分類`, "switchTab('shopping')")}
       ${item('👕', '電子衣櫃＋天氣穿搭', `${Object.keys(state.wardrobe || {}).length} 件・髒衣簍 ${Object.values(state.wardrobe || {}).filter(c => c.status === 'dirty').length}`, "switchTab('wardrobe')")}
       ${item('🆘', '緊急資訊', '110／119、中文熱線、災害、緊急字卡', "switchTab('emergency')")}
+      ${item('📲', IS_STANDALONE ? '離線版已安裝' : '加到主畫面（離線也能用）', IS_STANDALONE ? '沒網路也能看行程、字卡、緊急資訊' : '地下鐵沒訊號也能打開', 'openInstallGuide()')}
     </div>
     <div class="text-xs font-bold text-gray-400 px-2 mt-6 mb-2">設定</div>
     <div class="bg-white rounded-3xl divide-y divide-gray-50 border border-gray-100 overflow-hidden">
@@ -2495,7 +2527,7 @@ function renderMore() {
 // ---------------- 照片共用（壓縮後存在自己的雲端空間） ----------------
 async function savePhoto(dataUrl) {
   const pid = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  await set(ref(db, `userdata/${state.user.uid}/photos/${pid}`), dataUrl);
+  await commit(set(ref(db, `userdata/${state.user.uid}/photos/${pid}`), dataUrl));
   state.photoCache[pid] = dataUrl;
   return pid;
 }
@@ -2622,6 +2654,7 @@ async function handleSignPhoto(ev) {
 
 async function askGuide() {
   if (state.aiBusy) { toast('等導遊回答完再問下一題'); return; }
+  if (!navigator.onLine) { toast('📴 現在沒有網路，AI 暫時不能用'); return; }
   const mode = state.aiMode, M = AI_MODES[mode];
   const q = $('aiInput').value.trim();
   const img = state.aiPhoto;
@@ -2821,7 +2854,7 @@ async function saveDraft(node, draft, fields, btnId) {
     const rec = { photo, updatedAt: serverTimestamp() };
     fields.forEach(k => { if (draft[k] !== undefined && draft[k] !== '') rec[k] = draft[k]; });
     const id = draft.id || `${node[0]}${Date.now().toString(36)}`;
-    await set(ref(db, `userdata/${state.user.uid}/${node}/${id}`), rec);
+    await commit(set(ref(db, `userdata/${state.user.uid}/${node}/${id}`), rec));
     closeSheet();
     return id;
   } catch (e) {
@@ -3050,7 +3083,7 @@ async function confirmWear() {
   if (!ids.length) { toast('先勾選今天穿的衣服'); return; }
   const today = tokyoDate(), upd = {};
   ids.forEach(id => { upd[`wardrobe/${id}/status`] = 'dirty'; upd[`wardrobe/${id}/wornOn`] = today; upd[`outfitLog/${today}/${id}`] = true; });
-  await update(ref(db, `userdata/${state.user.uid}`), upd);
+  await commit(update(ref(db, `userdata/${state.user.uid}`), upd));
   state.wearMode = false; state.wearSel = {};
   toast(`👕 今天穿 ${ids.length} 件，已放進髒衣簍`);
 }
@@ -3229,8 +3262,154 @@ async function saveProfile() {
   const keys = ['nameRoman', 'blood', 'allergy', 'meds', 'hotel', 'insurer', 'policyNo', 'insurerPhone', 'contact'];
   const rec = {};
   keys.forEach(k => { const v = $(`pf_${k}`).value.trim(); if (v) rec[k] = v.slice(0, 120); });
-  await set(ref(db, `userdata/${state.user.uid}/profile`), rec);
+  await commit(set(ref(db, `userdata/${state.user.uid}/profile`), rec));
   closeSheet(); toast('已儲存');
+}
+
+// ---------------- 拍收據自動記帳 ----------------
+function receiptPrompt() {
+  const cats = Object.entries(EXP_CATS).map(([k, c]) => `${k}（${c.name}：${c.subs.join('／')}）`).join('\n');
+  return `你是幫台灣旅客記帳的助手。請讀這張日本收據，只回傳一個 JSON 物件，不要任何其他文字或 markdown：
+{
+ "store": "店名（保留日文原名，可加中文）",
+ "date": "YYYY-MM-DD（收據上的日期，讀不到就空字串）",
+ "time": "HH:MM（讀不到就空字串）",
+ "total": 實際支付的總金額整數（日圓，含稅；有找零的話看「合計」不是「お預り」）,
+ "items": [{"name": "中文品名（日文原名）", "price": 整數}],
+ "category": 下列其中一個英文代碼,
+ "sub": 該分類底下最適合的細項（用原文）,
+ "payment": "現金" 或 "信用卡" 或 "IC 卡" 或 "行動支付" 或 "未知",
+ "taxFree": 收據上有「免税」「Tax Free」「輸出物品」或退稅公司名稱時為 true，否則 false,
+ "refundCo": 退稅公司代碼：jtax（J-TaxRefund／J&J）、jpref（JPrefund／Smart Detax）、pievat（PIE）、gblue（Global Blue）、planet、ocean、other；沒有就 null,
+ "note": "一行中文摘要，例如：一蘭拉麵 ×2、Tokyo Banana ×3"
+}
+分類與細項：
+${cats}
+付款判斷：有「クレジット」「VISA」「JCB」→信用卡；「Suica」「PASMO」「交通系」→IC 卡；「PayPay」「楽天ペイ」→行動支付；「現金」「お預り」「お釣り」→現金。
+品項最多列 15 項。`;
+}
+
+function pickRecReceipt() {
+  if (!$('receiptInput')) return;
+  $('receiptInput').click();
+}
+
+async function scanReceipt(ev) {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  if (!state.expDraft || $('sheet').classList.contains('hidden')) openExpenseForm();
+  const d = state.expDraft;
+  const redraw = () => { if (state.expDraft === d && !$('sheet').classList.contains('hidden')) { const y = $('sheetBody').scrollTop; renderExpenseForm(); $('sheetBody').scrollTop = y; } };
+  try {
+    d.photoData = await shrinkImage(file, 1100, 0.6);   // 收據照片存起來
+    d.removePhoto = false;
+    if (!navigator.onLine || !WORKER_READY) {
+      d.aiNote = { kind: 'warn', text: '📴 沒有網路：收據照片已附上，金額請先手動填，之後可以再拍一次讓 AI 讀' };
+      redraw(); return;
+    }
+    d.aiNote = { kind: 'busy', text: '⏳ AI 正在讀收據…（約 5～10 秒）' };
+    redraw();
+    const big = await shrinkImage(file, 1600, 0.85);
+    const reply = await callAi(receiptPrompt(), big.split(',')[1], 'image/jpeg');
+    const j = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1));
+    applyReceipt(d, j);
+    d.aiNote = { kind: 'ok', text: '✅ AI 已經幫你填好，請確認金額和分類再按儲存' };
+  } catch (e) {
+    d.aiNote = { kind: 'warn', text: `⚠️ 讀不出來（${e.message}）。照片已附上，請手動填寫，或換個角度再拍一次` };
+    log('error', `收據辨識失敗：${e.message}`);
+  }
+  redraw();
+}
+
+function applyReceipt(d, j) {
+  const total = Math.round(+j.total);
+  if (total > 0 && total < 10000000) d.amount = total;
+  if (EXP_CATS[j.category]) d.cat = j.category;
+  const subs = EXP_CATS[d.cat]?.subs || [];
+  d.sub = subs.includes(j.sub) ? j.sub : subs[0];
+  if (/^20\d\d-\d\d-\d\d$/.test(j.date || '')) d.date = j.date;
+  if (/^\d\d:\d\d$/.test(j.time || '')) d.time = j.time;
+  if (PAY_METHODS.includes(j.payment)) d.pay = j.payment;
+  if (j.taxFree === true) {
+    if (d.cat !== 'shopping' && d.cat !== 'souvenir') { d.cat = 'shopping'; d.sub = EXP_CATS.shopping.subs[0]; }
+    d.taxFree = true;
+    if (d.cat === 'souvenir') d.sub = EXP_CATS.souvenir.subs.find(s => s.startsWith('免稅'));
+    if (REFUND_COS[j.refundCo]) d.refundCo = j.refundCo;
+    if (j.store) d.store = String(j.store).slice(0, 60);
+  } else if (d.cat === 'souvenir') {
+    d.sub = EXP_CATS.souvenir.subs.find(s => s.startsWith('含稅'));
+  }
+  const note = String(j.note || j.store || '').trim();
+  if (note) d.note = `${note}${j.store && !note.includes(j.store) ? `（${j.store}）` : ''}`.slice(0, 80);
+  if (Array.isArray(j.items)) {
+    d.items = j.items.slice(0, 15).map(i => ({ name: String(i.name || '').slice(0, 40), price: Math.round(+i.price) || 0 })).filter(i => i.name);
+  }
+}
+
+function receiptBlock(d) {
+  const note = d.aiNote;
+  const colors = { ok: 'bg-green-50 text-green-800', warn: 'bg-amber-50 text-amber-900', busy: 'bg-blue-50 text-[#1A73E8]' };
+  return `
+    <button onclick="pickRecReceipt()" class="w-full flex items-center gap-3 bg-[#F0F7FF] rounded-2xl px-4 py-3 text-left active:scale-[0.99] transition">
+      <span class="text-2xl">📸</span>
+      <span class="flex-1"><span class="block text-sm font-extrabold text-[#1A73E8]">拍收據，AI 自動填</span><span class="block text-[11px] text-gray-500">金額、店名、品項、付款方式、免稅都會幫你讀</span></span>
+    </button>
+    ${note ? `<div class="${colors[note.kind] || ''} rounded-xl px-3 py-2 text-xs font-bold">${esc(note.text)}</div>` : ''}
+    ${d.items?.length ? `<details class="bg-gray-50 rounded-xl px-3 py-2" open><summary class="text-xs font-bold text-gray-500 cursor-pointer">🧾 收據品項（${d.items.length}）</summary>
+      <div class="mt-1.5 space-y-0.5">${d.items.map(i => `<div class="flex justify-between gap-3 text-xs"><span class="text-gray-600">${esc(i.name)}</span><span class="font-bold shrink-0">${i.price ? fmtYen(i.price) : ''}</span></div>`).join('')}</div></details>` : ''}`;
+}
+
+// ---------------- 離線版（PWA） ----------------
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (state.currentTab === 'more') renderMore(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; toast('📲 已加到主畫面'); });
+window.addEventListener('online', () => { toast('📶 網路恢復，資料會自動同步'); renderConn(); });
+window.addEventListener('offline', () => { toast('📴 沒有網路：行程、字卡、緊急資訊照常可用'); renderConn(); });
+const IS_STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+function registerSW() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.register('./sw.js').then(() => {
+    navigator.serviceWorker.ready.then(() => { setTimeout(warmCache, 3000); setTimeout(warmCache, 20000); });
+  }).catch(e => log('error', `離線版註冊失敗：${e.message}`));
+}
+// 把這次載入過的字型、地圖樣式等清單交給離線快取補存
+function warmCache() {
+  const ctl = navigator.serviceWorker?.controller;
+  const urls = [...new Set(performance.getEntriesByType('resource').map(r => r.name).filter(u => /^https?:/.test(u)))];
+  if (ctl && urls.length) ctl.postMessage({ type: 'CACHE_URLS', urls });
+}
+
+function openInstallGuide() {
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  openSheet(`${sheetHead('📲 加到手機主畫面')}
+    <p class="text-sm text-gray-600 -mt-2 mb-4 leading-relaxed">加到主畫面後，用起來像一般 App，<b>沒網路也能打開</b>行程、路線、記帳、字卡和緊急資訊。</p>
+    ${IS_STANDALONE ? `<div class="bg-green-50 text-green-800 rounded-2xl p-4 text-sm font-bold">✅ 你現在就是從主畫面打開的，已經安裝好了</div>`
+      : installPrompt ? `<button onclick="doInstall()" class="w-full bg-inkDark text-white text-base font-extrabold py-4 rounded-2xl">📲 安裝到主畫面</button>`
+      : ios ? `<ol class="space-y-3 text-sm">
+          <li class="flex gap-3"><span class="w-7 h-7 rounded-full bg-inkDark text-white text-xs font-bold flex items-center justify-center shrink-0">1</span><span>用 <b>Safari</b> 打開這個網址（LINE、Chrome 裡不行）</span></li>
+          <li class="flex gap-3"><span class="w-7 h-7 rounded-full bg-inkDark text-white text-xs font-bold flex items-center justify-center shrink-0">2</span><span>點下方的「分享」按鈕 <b>⬆︎</b></span></li>
+          <li class="flex gap-3"><span class="w-7 h-7 rounded-full bg-inkDark text-white text-xs font-bold flex items-center justify-center shrink-0">3</span><span>往下滑，選「<b>加入主畫面</b>」→「新增」</span></li>
+        </ol>`
+      : `<ol class="space-y-3 text-sm">
+          <li class="flex gap-3"><span class="w-7 h-7 rounded-full bg-inkDark text-white text-xs font-bold flex items-center justify-center shrink-0">1</span><span>用 <b>Chrome</b> 打開這個網址</span></li>
+          <li class="flex gap-3"><span class="w-7 h-7 rounded-full bg-inkDark text-white text-xs font-bold flex items-center justify-center shrink-0">2</span><span>點右上角「⋮」</span></li>
+          <li class="flex gap-3"><span class="w-7 h-7 rounded-full bg-inkDark text-white text-xs font-bold flex items-center justify-center shrink-0">3</span><span>選「<b>加到主畫面</b>」或「安裝應用程式」</span></li>
+        </ol>`}
+    <div class="mt-5 bg-gray-50 rounded-2xl p-4 text-xs text-gray-600 leading-relaxed space-y-1.5">
+      <div class="font-bold text-gray-800">沒網路時</div>
+      <div>✅ 可以用：行程與路線、記帳（連上網路後自動同步）、待辦、購物清單、衣櫃、日文字卡、緊急資訊、看過的地圖範圍</div>
+      <div>❌ 不能用：AI、旅伴即時位置、天氣更新、Google 登入</div>
+      <div>💡 出發前在有 Wi-Fi 的地方把每一頁都打開一次，雷達地圖也滑一下東京各區，離線時能看的就更完整。</div>
+    </div>`);
+}
+async function doInstall() {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => {});
+  installPrompt = null;
+  closeSheet();
 }
 
 // ---------------- 小工具 ----------------
@@ -3282,10 +3461,13 @@ Object.assign(window, {
   saveShopping, deleteShopping, toggleBought, shopToExpense, renderWeather, renderWardrobe, toggleWear, confirmWear, washCloth, washAll,
   openClothForm, renderClothForm, saveCloth, deleteCloth, openEmergencyCard, showMyEmergencyCard, openProfileForm, saveProfile,
   openRefundGuide, goHome, showTaxiCard, askAiGoHome,
-  setAiSeg, startMode, toggleModeMenu, newChat, openChatHistory, openChat, deleteChat, chatMsgs, askInNewChat
+  setAiSeg, startMode, toggleModeMenu, newChat, openChatHistory, openChat, deleteChat, chatMsgs, askInNewChat,
+  pickRecReceipt, scanReceipt, openInstallGuide, doInstall
 });
 
 setInterval(() => { if (state.entered) { renderHeaderLoc(); if (state.currentTab === 'radar') renderRadar(); if (state.currentTab === 'home') renderHome(); } }, 30000);
+registerSW();
+setTimeout(() => { if (!$('screen-loading').classList.contains('hidden')) $('loadSlow').classList.remove('hidden'); }, 7000);
 boot();
 </script>
 </body>
